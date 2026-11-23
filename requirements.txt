@@ -1,0 +1,40 @@
+
+# Data Analysis
+pandas
+numpy
+scipy
+
+# Data Visualization
+matplotlib
+seaborn
+plotly
+
+# Machine Learning
+scikit-learn
+xgboost
+lightgbm
+
+# Explainable AI
+shap
+
+# Dashboard
+streamlit
+
+# Database
+sqlalchemy
+psycopg2-binary
+
+# Data Validation
+pandera
+
+# Configuration and Utilities
+pyyaml
+python-dotenv
+joblib
+
+# File Handling
+openpyxl
+pyarrow
+
+# Testing
+pytest
