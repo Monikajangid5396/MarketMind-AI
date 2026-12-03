@@ -1,7 +1,7 @@
 customer_segment,customer_count,average_recency,average_frequency,average_monetary
-At Risk,22357,393.92,1.05,166.94
-Need Attention,18597,168.26,1.0,156.72
-Loyal Customers,15973,150.71,1.05,115.61
-Potential Loyalists,14993,90.61,1.0,164.9
-Lost Customers,14986,395.51,1.0,162.96
-Champions,6451,90.55,1.18,312.27
+Need Attention,54802,134.49,1.01,161.59
+Lost Customers,37272,394.57,1.02,164.85
+Potential Loyalists,1194,89.02,2.1,316.27
+At Risk,71,389.59,3.14,423.69
+Champions,14,95.07,6.21,807.12
+Loyal Customers,4,205.25,6.75,901.56

@@ -21,12 +21,23 @@ rfm["R_score"] = pd.qcut(
     labels=[5, 4, 3, 2, 1]
 ).astype(int)
 
-# Frequency: higher orders = better score
-rfm["F_score"] = pd.qcut(
-    rfm["frequency"].rank(method="first"),
-    q=5,
-    labels=[1, 2, 3, 4, 5]
-).astype(int)
+# Frequency: business-based scoring
+def calculate_frequency_score(frequency):
+
+    if frequency == 1:
+        return 1
+    elif frequency == 2:
+        return 2
+    elif frequency <= 4:
+        return 3
+    elif frequency <= 6:
+        return 4
+    else:
+        return 5
+
+rfm["F_score"] = rfm["frequency"].apply(
+    calculate_frequency_score
+)
 
 # Monetary: higher spending = better score
 rfm["M_score"] = pd.qcut(
@@ -81,7 +92,7 @@ rfm["customer_segment"] = rfm.apply(
 # -----------------------------------
 
 segment_summary = (
-    rfm.groupby("customer_segment", observed=False)
+    rfm.groupby("customer_segment")
     .agg(
         customer_count=("customer_unique_id", "count"),
         average_recency=("recency", "mean"),
@@ -116,6 +127,9 @@ print("\nCUSTOMER SEGMENTATION SUMMARY")
 print("--------------------------------")
 
 print(segment_summary.to_string())
+
+print("\nFREQUENCY SCORE DISTRIBUTION")
+print(rfm["F_score"].value_counts().sort_index())
 
 print("\nTotal Customers:", len(rfm))
 print("Total Segments:", rfm["customer_segment"].nunique())
