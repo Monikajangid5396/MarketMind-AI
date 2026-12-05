@@ -38,3 +38,27 @@ models/saved_models/*
 
 # Logs
 logs/*
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+airflow/.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Airflow generated files
+airflow/logs/
+airflow/config/
+airflow/plugins/
+
+# dbt generated files
+marketmind_dbt/target/
+marketmind_dbt/dbt_packages/
+marketmind_dbt/logs/
+
+# Generated data and cache
+.DS_Store
