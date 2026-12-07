@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: fct_sales
+    description: "Fact table containing order-level sales and delivery metrics"
+
+    columns:
+      - name: order_id
+        description: "Unique order identifier"
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+
+      - name: total_payment
+        data_tests:
+          - not_null
