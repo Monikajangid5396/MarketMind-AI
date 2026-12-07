@@ -41,3 +41,24 @@ models:
       - name: delivery_success_rate
         data_tests:
           - not_null
+
+  - name: dim_products
+    description: "Product dimension with sales and product attributes"
+
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: total_units_sold
+        data_tests:
+          - not_null
+
+      - name: total_sales_value
+        data_tests:
+          - not_null
+
+      - name: average_selling_price
+        data_tests:
+          - not_null
