@@ -88,3 +88,21 @@ models:
       - name: customer_type
         data_tests:
           - not_null
+
+  - name: fct_delivery_performance
+    description: "Order delivery performance, delay and delivery status metrics"
+
+    columns:
+      - name: order_id
+        description: "Unique order identifier"
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+
+      - name: delivery_status
+        data_tests:
+          - not_null
