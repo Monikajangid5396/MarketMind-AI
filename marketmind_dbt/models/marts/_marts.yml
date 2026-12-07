@@ -62,3 +62,29 @@ models:
       - name: average_selling_price
         data_tests:
           - not_null
+
+  - name: fct_customer_behavior
+    description: "Customer-level purchase behavior and spending metrics"
+
+    columns:
+      - name: customer_unique_id
+        description: "Unique customer identifier"
+        data_tests:
+          - unique
+          - not_null
+
+      - name: total_orders
+        data_tests:
+          - not_null
+
+      - name: total_spent
+        data_tests:
+          - not_null
+
+      - name: average_order_value
+        data_tests:
+          - not_null
+
+      - name: customer_type
+        data_tests:
+          - not_null
