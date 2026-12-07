@@ -1,3 +1,4 @@
+
 version: 2
 
 models:
@@ -16,5 +17,27 @@ models:
           - not_null
 
       - name: total_payment
+        data_tests:
+          - not_null
+
+  - name: dim_customers
+    description: "Customer dimension with spending and delivery metrics"
+
+    columns:
+      - name: customer_unique_id
+        description: "Unique customer identifier"
+        data_tests:
+          - unique
+          - not_null
+
+      - name: total_orders
+        data_tests:
+          - not_null
+
+      - name: total_spent
+        data_tests:
+          - not_null
+
+      - name: delivery_success_rate
         data_tests:
           - not_null
