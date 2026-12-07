@@ -62,3 +62,7 @@ marketmind_dbt/logs/
 
 # Generated data and cache
 .DS_Store
+
+# Local dbt credentials
+airflow/dbt_profiles/
+
