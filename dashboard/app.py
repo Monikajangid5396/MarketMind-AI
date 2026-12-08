@@ -975,9 +975,166 @@ elif page == "Customer Insights":
         st.error(f"Unable to load customer insights: {e}")
 
 
+
 elif page == "Product Performance":
     st.markdown("## Product Performance")
-    st.info("Product analytics module will be implemented next.")
+    st.caption("Analyze product sales, category performance and best-selling products.")
+
+    try:
+        products = get_data("""
+            SELECT
+                product_id,
+                COALESCE(product_category_name, 'Unknown') AS category,
+                total_units_sold,
+                total_sales_value,
+                average_selling_price,
+                total_freight_value
+            FROM dbt_dev.dim_products
+        """)
+
+        if products.empty:
+            st.warning("No product data available.")
+        else:
+            # KPI calculations
+            total_products = products["product_id"].nunique()
+            total_units = products["total_units_sold"].fillna(0).sum()
+            total_revenue = products["total_sales_value"].fillna(0).sum()
+            avg_price = products["average_selling_price"].fillna(0).mean()
+
+            c1, c2, c3, c4 = st.columns(4)
+
+            c1.metric("📦 TOTAL PRODUCTS", f"{total_products:,}")
+            c2.metric("🛒 UNITS SOLD", f"{int(total_units):,}")
+            c3.metric("💎 PRODUCT REVENUE", f"₹{total_revenue:,.2f}")
+            c4.metric("📈 AVG. SELLING PRICE", f"₹{avg_price:,.2f}")
+
+            st.divider()
+
+            # Category performance
+            category_data = get_data("""
+                SELECT
+                    COALESCE(product_category_name, 'Unknown') AS category,
+                    COUNT(DISTINCT product_id) AS total_products,
+                    SUM(total_units_sold) AS units_sold,
+                    SUM(total_sales_value) AS revenue
+                FROM dbt_dev.dim_products
+                GROUP BY 1
+                ORDER BY revenue DESC
+            """)
+
+            # Best-selling products
+            top_products = products.sort_values(
+                "total_units_sold", ascending=False
+            ).head(10)
+
+            left, right = st.columns([1.5, 1])
+
+            with left:
+                st.markdown(
+                    '<div class="section-heading">✦ Category Revenue Performance</div>',
+                    unsafe_allow_html=True
+                )
+
+                if not category_data.empty:
+                    fig = px.bar(
+                        category_data.head(12).sort_values("revenue"),
+                        x="revenue",
+                        y="category",
+                        orientation="h",
+                        labels={
+                            "revenue": "Revenue (₹)",
+                            "category": "Product Category"
+                        },
+                        color="revenue",
+                        color_continuous_scale=["#2563EB", "#38D9F5"]
+                    )
+                    fig = style_chart(fig, 430)
+                    fig.update_layout(coloraxis_showscale=False)
+                    st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.info("No category data available.")
+
+            with right:
+                st.markdown(
+                    '<div class="section-heading">✦ Category Distribution</div>',
+                    unsafe_allow_html=True
+                )
+
+                if not category_data.empty:
+                    fig = px.pie(
+                        category_data.head(8),
+                        names="category",
+                        values="revenue",
+                        hole=0.68
+                    )
+                    fig.update_traces(
+                        textposition="inside",
+                        textinfo="percent",
+                        marker=dict(
+                            line=dict(color="#0B1120", width=3)
+                        )
+                    )
+                    fig = style_chart(fig, 430)
+                    st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.info("No category data available.")
+
+            st.divider()
+
+            # Top selling products
+            st.markdown(
+                '<div class="section-heading">✦ Top 10 Best-Selling Products</div>',
+                unsafe_allow_html=True
+            )
+
+            if not top_products.empty:
+                fig = px.bar(
+                    top_products.sort_values("total_units_sold"),
+                    x="total_units_sold",
+                    y="product_id",
+                    orientation="h",
+                    color="total_units_sold",
+                    labels={
+                        "total_units_sold": "Units Sold",
+                        "product_id": "Product ID"
+                    },
+                    color_continuous_scale=["#2563EB", "#38D9F5"]
+                )
+                fig = style_chart(fig, 450)
+                fig.update_layout(coloraxis_showscale=False)
+                st.plotly_chart(fig, use_container_width=True)
+
+            st.divider()
+
+            # Category details
+            st.markdown(
+                '<div class="section-heading">✦ Category Performance Details</div>',
+                unsafe_allow_html=True
+            )
+
+            st.dataframe(
+                category_data,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            # Product details
+            st.markdown(
+                '<div class="section-heading">✦ Product Performance Details</div>',
+                unsafe_allow_html=True
+            )
+
+            st.dataframe(
+                products.sort_values(
+                    "total_sales_value", ascending=False
+                ),
+                use_container_width=True,
+                hide_index=True
+            )
+
+    except Exception as e:
+        st.error(f"Unable to load product performance: {e}")
+
 
 elif page == "Delivery Performance":
     st.markdown("## Delivery Performance")
