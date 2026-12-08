@@ -150,7 +150,7 @@ if page == "Executive Overview":
         with col2:
             st.dataframe(
                 order_status,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
