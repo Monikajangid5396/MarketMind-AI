@@ -1,111 +1,505 @@
-
-import streamlit as st
+from datetime import timedelta
 import pandas as pd
+import plotly.express as px
+from sqlalchemy import text
+import streamlit as st
 
-from db import get_data, test_connection
+from db import engine, get_data, test_connection
+
+# =====================================================
+# PAGE CONFIGURATION
+# =====================================================
 
 st.set_page_config(
-    page_title="MarketMind AI | Business Intelligence",
+    page_title="MarketMind AI | Intelligence Platform",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-st.markdown("""
+
+# =====================================================
+# PROFESSIONAL UI + 3D ANIMATIONS
+# =====================================================
+
+st.markdown(
+    """
 <style>
-    .main {
-        background-color: #0e1117;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --cyan: #38D9F5;
+    --blue: #648BFF;
+    --purple: #A78BFA;
+    --text: #F1F5F9;
+    --muted: #8FA3BD;
+    --border: rgba(105,160,230,0.19);
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background:
+        radial-gradient(ellipse at 15% 5%, rgba(37,99,235,0.13), transparent 35%),
+        radial-gradient(ellipse at 90% 30%, rgba(124,58,237,0.10), transparent 35%),
+        linear-gradient(135deg, #080D19, #0B1425 55%, #080D19);
+    color: var(--text);
+}
+
+div[data-testid="stDecoration"] {
+    display: none !important;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    height: 2.75rem !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.stAppViewContainer,
+[data-testid="stMain"],
+[data-testid="stToolbar"] {
+    background: transparent !important;
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 100% !important;
+    padding: 1.4rem 2.5rem 3rem 2.5rem !important;
+    position: relative;
+    z-index: 1;
+}
+
+.stApp::before {
+    content: "";
+    position: fixed;
+    width: 360px;
+    height: 360px;
+    top: 10%;
+    right: -160px;
+    border-radius: 50%;
+    background: rgba(56,217,245,0.07);
+    filter: blur(100px);
+    pointer-events: none;
+    z-index: 0;
+    animation: ambientFloat 12s ease-in-out infinite alternate;
+}
+
+.stApp::after {
+    content: "";
+    position: fixed;
+    width: 300px;
+    height: 300px;
+    bottom: -120px;
+    left: 25%;
+    border-radius: 50%;
+    background: rgba(124,58,237,0.08);
+    filter: blur(100px);
+    pointer-events: none;
+    z-index: 0;
+    animation: ambientFloat 15s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ambientFloat {
+    from {
+        transform: translate3d(0,0,0) scale(1);
     }
-    .block-container {
-        padding-top: 2rem;
+    to {
+        transform: translate3d(-45px,35px,0) scale(1.2);
     }
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg,#101B2E,#0A1221) !important;
+    border-right: 1px solid var(--border);
+}
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label {
+    color: #C4D3E7 !important;
+}
+
+[data-testid="stSidebar"] .stRadio label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+h1, h2, h3, h4 {
+    color: var(--text) !important;
+    letter-spacing: -0.5px;
+}
+
+p {
+    color: var(--muted);
+}
+
+.hero-title {
+    font-size: 35px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    margin: 0;
+    background: linear-gradient(90deg,#FFFFFF,#8DEBFF,#9C9EFF);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.hero-subtitle {
+    font-size: 13px;
+    color: #8FA3BD;
+    margin-top: 8px;
+}
+
+.eyebrow {
+    font-size: 10px;
+    color: var(--cyan);
+    font-weight: 700;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 15px;
+    margin: 20px 0;
+    background: rgba(16,185,129,0.09);
+    border: 1px solid rgba(52,211,153,0.27);
+    border-radius: 30px;
+    color: #6EE7B7;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.status-dot {
+    width: 7px;
+    height: 7px;
+    background: #34D399;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #34D399;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+div[data-testid="stMetric"] {
+    background: linear-gradient(
+        145deg,
+        rgba(25,43,69,0.96),
+        rgba(14,26,45,0.96)
+    ) !important;
+    border: 1px solid rgba(104,165,226,0.23);
+    border-radius: 16px;
+    padding: 22px 20px;
+    min-height: 115px;
+    box-shadow:
+        0 12px 30px rgba(0,0,0,0.20),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+    transition: all 0.35s ease;
+}
+
+div[data-testid="stMetric"]:hover {
+    transform: perspective(900px) rotateX(3deg) translateY(-7px);
+    border-color: rgba(56,217,245,0.65);
+    box-shadow:
+        0 18px 38px rgba(0,0,0,0.35),
+        0 0 24px rgba(56,217,245,0.10);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #9EB2CB !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #F8FAFC !important;
+    font-size: 27px !important;
+    font-weight: 800 !important;
+}
+
+.section-heading {
+    font-size: 17px;
+    font-weight: 700;
+    color: #E8F1FF;
+    margin: 10px 0 14px 0;
+}
+
+.panel-note {
+    color: #8297B2;
+    font-size: 11px;
+    margin-top: -8px;
+    margin-bottom: 10px;
+}
+
+[data-testid="stPlotlyChart"] {
+    background: rgba(17,28,48,0.50);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+    transition: all 0.3s ease;
+}
+
+[data-testid="stPlotlyChart"]:hover {
+    border-color: rgba(56,217,245,0.4);
+    transform: translateY(-3px);
+}
+
+hr {
+    border-color: rgba(105,160,230,0.15) !important;
+    margin: 25px 0 !important;
+}
+
+[data-testid="stDateInput"] input {
+    background: #111F35 !important;
+    border: 1px solid #304664 !important;
+    border-radius: 9px !important;
+    color: white !important;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.stButton button {
+    background: linear-gradient(100deg,#2563EB,#06B6D4);
+    color: white;
+    border: none;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.stButton button:hover {
+    box-shadow: 0 0 22px rgba(56,217,245,0.28);
+    transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: 1rem !important;
+    }
+
+    .hero-title {
+        font-size: 26px;
+    }
+
     div[data-testid="stMetric"] {
-        background: #1c2333;
-        padding: 18px;
-        border-radius: 12px;
-        border: 1px solid #30394b;
+        padding: 14px;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
 </style>
-""", unsafe_allow_html=True)
-
-st.sidebar.title("🚀 MarketMind AI")
-st.sidebar.caption("Business Analytics & Predictive Intelligence")
-st.sidebar.divider()
-
-page = st.sidebar.radio(
-    "Navigation",
-    [
-        "Executive Overview",
-        "Sales Analytics",
-        "Customer Insights",
-        "Product Performance",
-        "Delivery Performance"
-    ]
+""",
+    unsafe_allow_html=True,
 )
 
-st.sidebar.divider()
-st.sidebar.caption("Data Source: PostgreSQL | dbt")
 
-st.title("📊 MarketMind AI")
-st.subheader(page)
-st.caption(
-    "Intelligent Business Analytics & Predictive Decision Intelligence Platform"
-)
+# =====================================================
+# PLOTLY THEME
+# =====================================================
 
-try:
-    test_connection()
-    st.success("Database Connected Successfully")
-except Exception:
-    st.error("Database connection failed. Check your .env configuration.")
-    st.stop()
 
+def style_chart(fig, height=360):
+    fig.update_layout(
+        template="plotly_dark",
+        height=height,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter", color="#B9C9DF", size=11),
+        margin=dict(l=15, r=15, t=30, b=15),
+        hoverlabel=dict(
+            bgcolor="#17263D",
+            bordercolor="#38D9F5",
+            font=dict(color="white", family="Inter"),
+        ),
+        xaxis=dict(
+            showgrid=False,
+            zeroline=False,
+            linecolor="rgba(140,170,210,0.15)",
+        ),
+        yaxis=dict(
+            gridcolor="rgba(140,170,210,0.10)",
+            zeroline=False,
+        ),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=10)),
+    )
+    return fig
+
+
+# =====================================================
+# SIDEBAR
+# =====================================================
+
+with st.sidebar:
+    db_ok = False
+    try:
+        db_ok = bool(test_connection())
+    except Exception:
+        db_ok = False
+
+    status_badge = (
+        '<div style="margin-top:16px;display:inline-block;padding:6px 11px;'
+        'border-radius:20px;background:rgba(34,211,238,0.10);'
+        'border:1px solid rgba(34,211,238,0.25);color:#67E8F9;'
+        'font-size:9px;font-weight:600;">● SYSTEM ONLINE</div>'
+        if db_ok
+        else '<div style="margin-top:16px;display:inline-block;padding:6px 11px;'
+        'border-radius:20px;background:rgba(248,113,113,0.12);'
+        'border:1px solid rgba(248,113,113,0.30);color:#FCA5A5;'
+        'font-size:9px;font-weight:600;">● DB CHECK NEEDED</div>'
+    )
+
+    st.markdown(
+        f"""
+        <div style="
+            padding: 20px 10px 25px 10px;
+            border-bottom: 1px solid rgba(148,163,184,0.18);
+            margin-bottom: 25px;
+        ">
+            <div style="font-size:32px;margin-bottom:12px;">📊</div>
+            <div style="
+                font-size:22px;
+                font-weight:800;
+                color:#F8FAFC;
+                letter-spacing:-0.7px;
+            ">
+                MarketMind <span style="color:#38D9F5;">AI</span>
+            </div>
+            <div style="
+                font-size:9px;
+                color:#94A3B8;
+                letter-spacing:1.5px;
+                margin-top:8px;
+                font-weight:600;
+            ">
+                INTELLIGENT BUSINESS PLATFORM
+            </div>
+            {status_badge}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <div style="
+            font-size:10px;
+            color:#38D9F5;
+            font-weight:800;
+            letter-spacing:2px;
+            margin-bottom:12px;
+        ">
+            WORKSPACE
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    page = st.radio(
+        "Navigation",
+        [
+            "Executive Overview",
+            "Sales Analytics",
+            "Customer Insights",
+            "Product Performance",
+            "Delivery Performance",
+        ],
+        label_visibility="collapsed",
+        key="main_navigation",
+    )
+
+    st.divider()
+
+    st.markdown(
+        """
+        <div style="
+            font-size:10px;
+            color:#38D9F5;
+            font-weight:800;
+            letter-spacing:2px;
+            margin-bottom:12px;
+        ">
+            DATA PLATFORM
+        </div>
+
+        <div style="
+            font-size:11px;
+            color:#A3B4C9;
+            line-height:2.3;
+        ">
+            <span style="color:#38D9F5;">●</span> PostgreSQL Database<br>
+            <span style="color:#38D9F5;">●</span> dbt Transformation Layer<br>
+            <span style="color:#38D9F5;">●</span> Streamlit Analytics
+        </div>
+
+        <div style="
+            margin-top:30px;
+            padding-top:15px;
+            border-top:1px solid rgba(148,163,184,0.18);
+            font-size:9px;
+            color:#64748B;
+            letter-spacing:1px;
+        ">
+            MARKETMIND AI · VERSION 1.0
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# =====================================================
+# EXECUTIVE OVERVIEW
+# =====================================================
 
 if page == "Executive Overview":
-
-    st.markdown("### Business Performance Overview")
+    st.markdown("## Executive Overview")
+    st.caption("A real-time view of your business performance and key metrics.")
 
     try:
-        sales = get_data("""
+        sales = get_data(
+            """
             SELECT
                 COUNT(DISTINCT order_id) AS total_orders,
                 COALESCE(SUM(total_product_value), 0) AS total_revenue,
                 COALESCE(AVG(total_product_value), 0) AS avg_order_value
             FROM dbt_dev.fct_sales
-        """)
+            """
+        )
 
-        customers = get_data("""
+        customers = get_data(
+            """
             SELECT COUNT(*) AS total_customers
             FROM dbt_dev.dim_customers
-        """)
+            """
+        )
 
         c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Total Orders",
-            f"{int(sales.iloc[0]['total_orders']):,}"
-        )
-
-        c2.metric(
-            "Total Revenue",
-            f"₹{sales.iloc[0]['total_revenue']:,.2f}"
-        )
-
-        c3.metric(
-            "Average Order Value",
-            f"₹{sales.iloc[0]['avg_order_value']:,.2f}"
-        )
-
-        c4.metric(
-            "Total Customers",
-            f"{int(customers.iloc[0]['total_customers']):,}"
-        )
+        c1.metric("🛒 TOTAL ORDERS", f"{int(sales.iloc[0]['total_orders']):,}")
+        c2.metric("💎 TOTAL REVENUE", f"₹{float(sales.iloc[0]['total_revenue']):,.2f}")
+        c3.metric("📈 AVG. ORDER VALUE", f"₹{float(sales.iloc[0]['avg_order_value']):,.2f}")
+        c4.metric("👥 TOTAL CUSTOMERS", f"{int(customers.iloc[0]['total_customers']):,}")
 
         st.divider()
 
-        # Monthly Revenue Trend
-        st.markdown("### 📈 Monthly Revenue Trend")
-
-        monthly_revenue = get_data("""
+        monthly_revenue = get_data(
+            """
             SELECT
                 DATE_TRUNC('month', order_purchase_timestamp) AS month,
                 SUM(total_product_value) AS revenue
@@ -113,50 +507,254 @@ if page == "Executive Overview":
             WHERE order_purchase_timestamp IS NOT NULL
             GROUP BY 1
             ORDER BY 1
-        """)
-
-        monthly_revenue["month"] = pd.to_datetime(
-            monthly_revenue["month"]
+            """
         )
 
-        st.line_chart(
-            monthly_revenue.set_index("month")["revenue"],
-            y_label="Revenue",
-            x_label="Month"
-        )
-
-        st.divider()
-
-        # Order Status Distribution
-        st.markdown("### 📦 Order Status Distribution")
-
-        order_status = get_data("""
+        order_status = get_data(
+            """
             SELECT
                 order_status,
                 COUNT(DISTINCT order_id) AS total_orders
             FROM dbt_dev.fct_sales
             GROUP BY order_status
             ORDER BY total_orders DESC
-        """)
+            """
+        )
 
-        col1, col2 = st.columns(2)
+        left, right = st.columns([1.8, 1])
 
-        with col1:
-            st.bar_chart(
-                order_status.set_index("order_status")["total_orders"],
-                y_label="Number of Orders"
-            )
+        with left:
+            st.markdown('<div class="section-heading">✦ Revenue Performance</div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-note">Monthly revenue trend across the business</div>', unsafe_allow_html=True)
 
-        with col2:
-            st.dataframe(
-                order_status,
-                width="stretch",
-                hide_index=True
-            )
+            if not monthly_revenue.empty:
+                fig = px.area(
+                    monthly_revenue,
+                    x="month",
+                    y="revenue",
+                    markers=True,
+                    labels={"month": "Month", "revenue": "Revenue (₹)"},
+                )
+                fig.update_traces(
+                    line=dict(color="#38D9F5", width=3),
+                    fillcolor="rgba(56,217,245,0.10)",
+                    marker=dict(size=5, color="#A78BFA"),
+                )
+                fig = style_chart(fig, 380)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.info("No monthly revenue data available.")
+
+        with right:
+            st.markdown('<div class="section-heading">✦ Order Distribution</div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-note">Orders by current status</div>', unsafe_allow_html=True)
+
+            if not order_status.empty:
+                fig = px.pie(
+                    order_status,
+                    names="order_status",
+                    values="total_orders",
+                    hole=0.70,
+                )
+                fig.update_traces(
+                    textposition="inside",
+                    textinfo="percent",
+                    marker=dict(line=dict(color="#0B1120", width=3)),
+                )
+                fig = style_chart(fig, 380)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.info("No order status data available.")
+
+        st.divider()
+
+        st.markdown('<div class="section-heading">✦ Order Status Details</div>', unsafe_allow_html=True)
+        st.dataframe(order_status, use_container_width=True, hide_index=True)
 
     except Exception as e:
-        st.error(f"Unable to load dashboard data: {e}")
+        st.error(f"Unable to load executive overview: {e}")
 
 
-else:
-    st.info(f"{page} section will be developed in upcoming steps.")
+# =====================================================
+# SALES ANALYTICS
+# =====================================================
+
+elif page == "Sales Analytics":
+    st.markdown("## Sales Analytics")
+    st.caption("Explore revenue, order trends and payment performance.")
+
+    min_dt = pd.to_datetime("2016-09-04").date()
+    max_dt = pd.to_datetime("2018-10-17").date()
+
+    col1, col2 = st.columns(2)
+    with col1:
+        start_date = st.date_input("Start Date", value=min_dt, min_value=min_dt, max_value=max_dt)
+    with col2:
+        end_date = st.date_input("End Date", value=max_dt, min_value=min_dt, max_value=max_dt)
+
+    if start_date > end_date:
+        st.error("Start Date cannot be after End Date.")
+    else:
+        try:
+            params = {
+                "start_date": start_date,
+                "end_exclusive": end_date + timedelta(days=1),
+            }
+
+            with engine.connect() as connection:
+                summary = pd.read_sql(
+                    text(
+                        """
+                        SELECT
+                            COUNT(DISTINCT order_id) AS total_orders,
+                            COALESCE(SUM(total_product_value), 0) AS revenue,
+                            COALESCE(AVG(total_product_value), 0) AS avg_order_value
+                        FROM dbt_dev.fct_sales
+                        WHERE order_purchase_timestamp >= :start_date
+                          AND order_purchase_timestamp < :end_exclusive
+                        """
+                    ),
+                    connection,
+                    params=params,
+                )
+
+                monthly = pd.read_sql(
+                    text(
+                        """
+                        SELECT
+                            DATE_TRUNC('month', order_purchase_timestamp) AS month,
+                            SUM(total_product_value) AS revenue
+                        FROM dbt_dev.fct_sales
+                        WHERE order_purchase_timestamp >= :start_date
+                          AND order_purchase_timestamp < :end_exclusive
+                        GROUP BY 1
+                        ORDER BY 1
+                        """
+                    ),
+                    connection,
+                    params=params,
+                )
+
+                payments = pd.read_sql(
+                    text(
+                        """
+                        SELECT
+                            p.payment_type,
+                            COUNT(DISTINCT p.order_id) AS total_orders,
+                            SUM(p.payment_value) AS payment_revenue
+                        FROM dbt_dev.stg_payments p
+                        INNER JOIN dbt_dev.fct_sales s
+                            ON p.order_id = s.order_id
+                        WHERE s.order_purchase_timestamp >= :start_date
+                          AND s.order_purchase_timestamp < :end_exclusive
+                        GROUP BY p.payment_type
+                        ORDER BY payment_revenue DESC
+                        """
+                    ),
+                    connection,
+                    params=params,
+                )
+
+            c1, c2, c3 = st.columns(3)
+            c1.metric("🛒 TOTAL ORDERS", f"{int(summary.iloc[0]['total_orders']):,}")
+            c2.metric("💎 TOTAL REVENUE", f"₹{float(summary.iloc[0]['revenue']):,.2f}")
+            c3.metric("📈 AVG. ORDER VALUE", f"₹{float(summary.iloc[0]['avg_order_value']):,.2f}")
+
+            st.divider()
+
+            left, right = st.columns([1.7, 1])
+
+            with left:
+                st.markdown(
+                    '<div class="section-heading">✦ Monthly Revenue Performance</div>',
+                    unsafe_allow_html=True,
+                )
+                if not monthly.empty:
+                    fig = px.area(
+                        monthly,
+                        x="month",
+                        y="revenue",
+                        labels={"month": "Month", "revenue": "Revenue (₹)"},
+                    )
+                    fig.update_traces(
+                        line=dict(color="#38D9F5", width=3),
+                        fillcolor="rgba(56,217,245,0.12)",
+                    )
+                    fig = style_chart(fig, 380)
+                    st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.info("No monthly revenue data for the selected date range.")
+
+            with right:
+                st.markdown(
+                    '<div class="section-heading">✦ Payment Distribution</div>',
+                    unsafe_allow_html=True,
+                )
+                if not payments.empty:
+                    fig = px.pie(
+                        payments,
+                        names="payment_type",
+                        values="payment_revenue",
+                        hole=0.68,
+                    )
+                    fig.update_traces(
+                        textposition="inside",
+                        textinfo="percent",
+                        marker=dict(line=dict(color="#0B1120", width=3)),
+                    )
+                    fig = style_chart(fig, 380)
+                    st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.info("No payment data for the selected date range.")
+
+            st.divider()
+
+            st.markdown(
+                '<div class="section-heading">✦ Payment Method Details</div>',
+                unsafe_allow_html=True,
+            )
+            st.dataframe(payments, use_container_width=True, hide_index=True)
+
+        except Exception as e:
+            st.error(f"Unable to load sales analytics: {e}")
+
+
+# =====================================================
+# OTHER MODULES
+# =====================================================
+
+elif page == "Customer Insights":
+    st.markdown("## Customer Insights")
+    st.info("Customer analytics module will be implemented next.")
+
+elif page == "Product Performance":
+    st.markdown("## Product Performance")
+    st.info("Product analytics module will be implemented next.")
+
+elif page == "Delivery Performance":
+    st.markdown("## Delivery Performance")
+    st.info("Delivery analytics module will be implemented next.")
+
+
+# =====================================================
+# FOOTER
+# =====================================================
+
+st.divider()
+
+st.markdown(
+    """
+<div style="
+    text-align:center;
+    padding:15px 0;
+    color:#647B98;
+    font-size:10px;
+    letter-spacing:1px;
+">
+    MARKETMIND AI · POWERED BY POSTGRESQL, DBT & STREAMLIT
+    <br><br>
+    INTELLIGENCE THAT DRIVES BETTER DECISIONS
+</div>
+""",
+    unsafe_allow_html=True,
+)
