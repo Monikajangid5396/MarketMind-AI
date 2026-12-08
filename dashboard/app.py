@@ -562,14 +562,14 @@ if page == "Executive Overview":
                     marker=dict(line=dict(color="#0B1120", width=3)),
                 )
                 fig = style_chart(fig, 380)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
             else:
                 st.info("No order status data available.")
 
         st.divider()
 
         st.markdown('<div class="section-heading">✦ Order Status Details</div>', unsafe_allow_html=True)
-        st.dataframe(order_status, use_container_width=True, hide_index=True)
+        st.dataframe(order_status, width="stretch", hide_index=True)
 
     except Exception as e:
         st.error(f"Unable to load executive overview: {e}")
@@ -681,7 +681,7 @@ elif page == "Sales Analytics":
                         fillcolor="rgba(56,217,245,0.12)",
                     )
                     fig = style_chart(fig, 380)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width="stretch")
                 else:
                     st.info("No monthly revenue data for the selected date range.")
 
@@ -703,7 +703,7 @@ elif page == "Sales Analytics":
                         marker=dict(line=dict(color="#0B1120", width=3)),
                     )
                     fig = style_chart(fig, 380)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width="stretch")
                 else:
                     st.info("No payment data for the selected date range.")
 
@@ -713,7 +713,7 @@ elif page == "Sales Analytics":
                 '<div class="section-heading">✦ Payment Method Details</div>',
                 unsafe_allow_html=True,
             )
-            st.dataframe(payments, use_container_width=True, hide_index=True)
+            st.dataframe(payments, width="stretch", hide_index=True)
 
         except Exception as e:
             st.error(f"Unable to load sales analytics: {e}")
@@ -1050,7 +1050,7 @@ elif page == "Product Performance":
                     )
                     fig = style_chart(fig, 430)
                     fig.update_layout(coloraxis_showscale=False)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width="stretch")
                 else:
                     st.info("No category data available.")
 
@@ -1075,7 +1075,7 @@ elif page == "Product Performance":
                         )
                     )
                     fig = style_chart(fig, 430)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width="stretch")
                 else:
                     st.info("No category data available.")
 
@@ -1102,7 +1102,7 @@ elif page == "Product Performance":
                 )
                 fig = style_chart(fig, 450)
                 fig.update_layout(coloraxis_showscale=False)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
 
             st.divider()
 
@@ -1114,7 +1114,7 @@ elif page == "Product Performance":
 
             st.dataframe(
                 category_data,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
@@ -1128,7 +1128,7 @@ elif page == "Product Performance":
                 products.sort_values(
                     "total_sales_value", ascending=False
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
@@ -1306,7 +1306,7 @@ elif page == "Delivery Performance":
                 )
 
                 fig = style_chart(fig, 400)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
             else:
                 st.info("No monthly delivery data available.")
 
@@ -1345,7 +1345,7 @@ elif page == "Delivery Performance":
                 )
 
                 fig = style_chart(fig, 400)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
             else:
                 st.info("No delivery outcome data available.")
 
@@ -1377,7 +1377,7 @@ elif page == "Delivery Performance":
 
         st.dataframe(
             status_summary,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -1411,7 +1411,7 @@ elif page == "Delivery Performance":
 
         st.dataframe(
             delivery_details,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
