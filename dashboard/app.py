@@ -541,7 +541,7 @@ if page == "Executive Overview":
                     marker=dict(size=5, color="#A78BFA"),
                 )
                 fig = style_chart(fig, 380)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
             else:
                 st.info("No monthly revenue data available.")
 
@@ -723,9 +723,257 @@ elif page == "Sales Analytics":
 # OTHER MODULES
 # =====================================================
 
+
 elif page == "Customer Insights":
+
     st.markdown("## Customer Insights")
-    st.info("Customer analytics module will be implemented next.")
+    st.caption(
+        "Understand customer behavior, loyalty, spending patterns and geographic distribution."
+    )
+
+    try:
+        # ---------------------------------------------
+        # CUSTOMER SUMMARY
+        # ---------------------------------------------
+
+        customer_summary = get_data("""
+            SELECT
+                COUNT(*) AS total_customers,
+                COALESCE(SUM(total_orders), 0) AS total_orders,
+                COALESCE(SUM(total_spent), 0) AS total_spent,
+                COALESCE(AVG(average_order_value), 0) AS avg_order_value,
+                COUNT(*) FILTER (WHERE total_orders > 1) AS repeat_customers,
+                COUNT(*) FILTER (WHERE total_orders = 1) AS one_time_customers
+            FROM dbt_dev.fct_customer_behavior
+        """)
+
+        total_customers = int(customer_summary.iloc[0]["total_customers"])
+        total_orders = int(customer_summary.iloc[0]["total_orders"])
+        total_spent = float(customer_summary.iloc[0]["total_spent"])
+        avg_order_value = float(customer_summary.iloc[0]["avg_order_value"])
+        repeat_customers = int(customer_summary.iloc[0]["repeat_customers"])
+        one_time_customers = int(customer_summary.iloc[0]["one_time_customers"])
+
+        repeat_rate = (
+            repeat_customers / total_customers * 100
+            if total_customers else 0
+        )
+
+        # ---------------------------------------------
+        # KPI CARDS
+        # ---------------------------------------------
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric(
+            "👥 TOTAL CUSTOMERS",
+            f"{total_customers:,}"
+        )
+
+        c2.metric(
+            "🔁 REPEAT CUSTOMERS",
+            f"{repeat_customers:,}"
+        )
+
+        c3.metric(
+            "💰 TOTAL CUSTOMER SPEND",
+            f"₹{total_spent:,.2f}"
+        )
+
+        c4.metric(
+            "📈 REPEAT CUSTOMER RATE",
+            f"{repeat_rate:.2f}%"
+        )
+
+        st.divider()
+
+        # ---------------------------------------------
+        # CUSTOMER TYPE DISTRIBUTION
+        # ---------------------------------------------
+
+        customer_types = get_data("""
+            SELECT
+                customer_type,
+                COUNT(*) AS total_customers,
+                SUM(total_spent) AS total_spent
+            FROM dbt_dev.fct_customer_behavior
+            GROUP BY customer_type
+            ORDER BY total_customers DESC
+        """)
+
+        left, right = st.columns([1.3, 1])
+
+        with left:
+            st.markdown(
+                '<div class="section-heading">✦ Customer Segmentation</div>',
+                unsafe_allow_html=True
+            )
+
+            if not customer_types.empty:
+                fig = px.pie(
+                    customer_types,
+                    names="customer_type",
+                    values="total_customers",
+                    hole=0.68,
+                    color_discrete_sequence=[
+                        "#38D9F5",
+                        "#648BFF",
+                        "#A78BFA",
+                        "#34D399"
+                    ]
+                )
+
+                fig.update_traces(
+                    textposition="inside",
+                    textinfo="percent+label",
+                    marker=dict(
+                        line=dict(color="#0B1120", width=3)
+                    )
+                )
+
+                fig = style_chart(fig, 350)
+                st.plotly_chart(fig, width="stretch")
+
+        with right:
+            st.markdown(
+                '<div class="section-heading">✦ Customer Spending</div>',
+                unsafe_allow_html=True
+            )
+
+            if not customer_types.empty:
+                fig = px.bar(
+                    customer_types,
+                    x="customer_type",
+                    y="total_spent",
+                    color="customer_type",
+                    labels={
+                        "customer_type": "Customer Type",
+                        "total_spent": "Total Spending (₹)"
+                    },
+                    color_discrete_sequence=[
+                        "#38D9F5",
+                        "#648BFF",
+                        "#A78BFA",
+                        "#34D399"
+                    ]
+                )
+
+                fig = style_chart(fig, 350)
+                st.plotly_chart(fig, width="stretch")
+
+        st.divider()
+
+        # ---------------------------------------------
+        # GEOGRAPHIC CUSTOMER ANALYSIS
+        # ---------------------------------------------
+
+        geographic_data = get_data("""
+            SELECT
+                customer_state,
+                COUNT(*) AS total_customers,
+                SUM(total_spent) AS total_spent
+            FROM dbt_dev.int_customer_metrics
+            GROUP BY customer_state
+            ORDER BY total_customers DESC
+            LIMIT 10
+        """)
+
+        city_data = get_data("""
+            SELECT
+                customer_city,
+                COUNT(*) AS total_customers,
+                SUM(total_spent) AS total_spent
+            FROM dbt_dev.int_customer_metrics
+            GROUP BY customer_city
+            ORDER BY total_customers DESC
+            LIMIT 10
+        """)
+
+        left, right = st.columns(2)
+
+        with left:
+            st.markdown(
+                '<div class="section-heading">✦ Top Customer States</div>',
+                unsafe_allow_html=True
+            )
+
+            fig = px.bar(
+                geographic_data.sort_values("total_customers"),
+                x="total_customers",
+                y="customer_state",
+                orientation="h",
+                labels={
+                    "customer_state": "State",
+                    "total_customers": "Customers"
+                },
+                color="total_customers",
+                color_continuous_scale=["#1D4ED8", "#38D9F5"]
+            )
+
+            fig = style_chart(fig, 380)
+            st.plotly_chart(fig, width="stretch")
+
+        with right:
+            st.markdown(
+                '<div class="section-heading">✦ Top Customer Cities</div>',
+                unsafe_allow_html=True
+            )
+
+            fig = px.bar(
+                city_data.sort_values("total_customers"),
+                x="total_customers",
+                y="customer_city",
+                orientation="h",
+                labels={
+                    "customer_city": "City",
+                    "total_customers": "Customers"
+                },
+                color="total_customers",
+                color_continuous_scale=["#4338CA", "#A78BFA"]
+            )
+
+            fig = style_chart(fig, 380)
+            st.plotly_chart(fig, width="stretch")
+
+        st.divider()
+
+        # ---------------------------------------------
+        # CUSTOMER PERFORMANCE TABLE
+        # ---------------------------------------------
+
+        st.markdown(
+            '<div class="section-heading">✦ Customer Performance Details</div>',
+            unsafe_allow_html=True
+        )
+
+        customer_details = get_data("""
+            SELECT
+                customer_unique_id,
+                customer_type,
+                total_orders,
+                total_spent,
+                average_order_value,
+                first_purchase_date,
+                last_purchase_date,
+                avg_days_between_orders
+            FROM dbt_dev.fct_customer_behavior
+            ORDER BY total_spent DESC
+            LIMIT 100
+        """)
+
+        st.dataframe(
+            customer_details,
+            width="stretch",
+            hide_index=True
+        )
+
+        st.caption(
+            "Showing the top 100 customers ranked by total spending."
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load customer insights: {e}")
+
 
 elif page == "Product Performance":
     st.markdown("## Product Performance")
