@@ -1136,9 +1136,293 @@ elif page == "Product Performance":
         st.error(f"Unable to load product performance: {e}")
 
 
+
 elif page == "Delivery Performance":
     st.markdown("## Delivery Performance")
-    st.info("Delivery analytics module will be implemented next.")
+    st.caption(
+        "Monitor delivery efficiency, late shipments and customer fulfillment performance."
+    )
+
+    try:
+        # -------------------------------------------------
+        # DELIVERY KPI SUMMARY
+        # -------------------------------------------------
+
+        summary = get_data("""
+            SELECT
+                COUNT(*) FILTER (
+                    WHERE order_status = 'delivered'
+                ) AS total_delivered,
+
+                COUNT(*) FILTER (
+                    WHERE order_status = 'delivered'
+                    AND delivery_status IN ('Early', 'On Time')
+                ) AS successful_deliveries,
+
+                COUNT(*) FILTER (
+                    WHERE order_status = 'delivered'
+                    AND delivery_status = 'Late'
+                ) AS late_orders,
+
+                COUNT(*) FILTER (
+                    WHERE order_status <> 'delivered'
+                ) AS not_delivered,
+
+                COALESCE(
+                    ROUND(
+                        AVG(actual_delivery_days) FILTER (
+                            WHERE order_status = 'delivered'
+                            AND actual_delivery_days IS NOT NULL
+                        ), 2
+                    ), 0
+                ) AS avg_delivery_days,
+
+                COALESCE(
+                    ROUND(
+                        AVG(delivery_delay_days) FILTER (
+                            WHERE order_status = 'delivered'
+                            AND delivery_status = 'Late'
+                        ), 2
+                    ), 0
+                ) AS avg_late_delay
+
+            FROM dbt_dev.fct_delivery_performance
+        """)
+
+        total_delivered = int(summary.iloc[0]["total_delivered"])
+        successful = int(summary.iloc[0]["successful_deliveries"])
+        late_orders = int(summary.iloc[0]["late_orders"])
+        not_delivered = int(summary.iloc[0]["not_delivered"])
+
+        avg_delivery_days = float(summary.iloc[0]["avg_delivery_days"])
+        avg_late_delay = float(summary.iloc[0]["avg_late_delay"])
+
+        delivery_rate = (
+            successful / total_delivered * 100
+            if total_delivered > 0 else 0
+        )
+
+        # -------------------------------------------------
+        # KPI CARDS
+        # -------------------------------------------------
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric(
+            "📦 DELIVERED ORDERS",
+            f"{total_delivered:,}"
+        )
+
+        c2.metric(
+            "✅ ON-TIME PERFORMANCE",
+            f"{delivery_rate:.2f}%"
+        )
+
+        c3.metric(
+            "⚠️ LATE DELIVERIES",
+            f"{late_orders:,}"
+        )
+
+        c4.metric(
+            "🚚 AVG. DELIVERY TIME",
+            f"{avg_delivery_days:.2f} days"
+        )
+
+        st.caption(
+            f"Additional insight: {not_delivered:,} orders not delivered · "
+            f"Late orders average {avg_late_delay:.2f} days beyond estimate."
+        )
+
+        st.divider()
+
+        # -------------------------------------------------
+        # DELIVERY OUTCOME DISTRIBUTION
+        # -------------------------------------------------
+
+        outcomes = get_data("""
+            SELECT
+                CASE
+                    WHEN order_status = 'delivered'
+                    THEN COALESCE(delivery_status, 'Unknown')
+                    ELSE 'Not Delivered'
+                END AS delivery_outcome,
+
+                COUNT(DISTINCT order_id) AS total_orders
+
+            FROM dbt_dev.fct_delivery_performance
+            GROUP BY 1
+            ORDER BY total_orders DESC
+        """)
+
+        # -------------------------------------------------
+        # MONTHLY DELIVERY TREND
+        # -------------------------------------------------
+
+        monthly_delivery = get_data("""
+            SELECT
+                DATE_TRUNC('month', order_purchase_timestamp) AS month,
+                delivery_status,
+                COUNT(DISTINCT order_id) AS total_orders
+
+            FROM dbt_dev.fct_delivery_performance
+
+            WHERE order_status = 'delivered'
+              AND order_purchase_timestamp IS NOT NULL
+
+            GROUP BY 1, 2
+            ORDER BY 1
+        """)
+
+        left, right = st.columns([1.5, 1])
+
+        with left:
+            st.markdown(
+                '<div class="section-heading">✦ Monthly Delivery Performance</div>',
+                unsafe_allow_html=True
+            )
+
+            st.markdown(
+                '<div class="panel-note">Monthly delivered orders by delivery outcome</div>',
+                unsafe_allow_html=True
+            )
+
+            if not monthly_delivery.empty:
+                fig = px.bar(
+                    monthly_delivery,
+                    x="month",
+                    y="total_orders",
+                    color="delivery_status",
+                    barmode="stack",
+                    labels={
+                        "month": "Month",
+                        "total_orders": "Orders",
+                        "delivery_status": "Delivery Status"
+                    },
+                    color_discrete_map={
+                        "Early": "#38D9F5",
+                        "On Time": "#34D399",
+                        "Late": "#F87171"
+                    }
+                )
+
+                fig = style_chart(fig, 400)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.info("No monthly delivery data available.")
+
+        with right:
+            st.markdown(
+                '<div class="section-heading">✦ Delivery Outcome Distribution</div>',
+                unsafe_allow_html=True
+            )
+
+            st.markdown(
+                '<div class="panel-note">Overall delivery status breakdown</div>',
+                unsafe_allow_html=True
+            )
+
+            if not outcomes.empty:
+                fig = px.pie(
+                    outcomes,
+                    names="delivery_outcome",
+                    values="total_orders",
+                    hole=0.68,
+                    color="delivery_outcome",
+                    color_discrete_map={
+                        "Early": "#38D9F5",
+                        "On Time": "#34D399",
+                        "Late": "#F87171",
+                        "Not Delivered": "#A78BFA"
+                    }
+                )
+
+                fig.update_traces(
+                    textposition="inside",
+                    textinfo="percent",
+                    marker=dict(
+                        line=dict(color="#0B1120", width=3)
+                    )
+                )
+
+                fig = style_chart(fig, 400)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.info("No delivery outcome data available.")
+
+        st.divider()
+
+        # -------------------------------------------------
+        # DELIVERY STATUS SUMMARY
+        # -------------------------------------------------
+
+        st.markdown(
+            '<div class="section-heading">✦ Delivery Status Summary</div>',
+            unsafe_allow_html=True
+        )
+
+        status_summary = get_data("""
+            SELECT
+                delivery_status,
+                COUNT(DISTINCT order_id) AS total_orders,
+                ROUND(AVG(actual_delivery_days), 2) AS avg_delivery_days,
+                ROUND(AVG(delivery_delay_days), 2) AS avg_delay_days
+
+            FROM dbt_dev.fct_delivery_performance
+
+            WHERE order_status = 'delivered'
+
+            GROUP BY delivery_status
+            ORDER BY total_orders DESC
+        """)
+
+        st.dataframe(
+            status_summary,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.divider()
+
+        # -------------------------------------------------
+        # DELIVERY PERFORMANCE DETAILS
+        # -------------------------------------------------
+
+        st.markdown(
+            '<div class="section-heading">✦ Delivery Performance Details</div>',
+            unsafe_allow_html=True
+        )
+
+        delivery_details = get_data("""
+            SELECT
+                order_id,
+                order_status,
+                delivery_status,
+                actual_delivery_days,
+                delivery_delay_days,
+                order_purchase_timestamp,
+                order_delivered_customer_date,
+                order_estimated_delivery_date
+
+            FROM dbt_dev.fct_delivery_performance
+
+            ORDER BY order_purchase_timestamp DESC
+            LIMIT 100
+        """)
+
+        st.dataframe(
+            delivery_details,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            "Showing the latest 100 delivery records. "
+            "Early and On Time deliveries are counted as successful deliveries."
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load delivery performance: {e}")
+
 
 
 # =====================================================
