@@ -757,29 +757,66 @@ elif page == "Sales Forecasting":
         if len(forecast_data) < 3:
             st.warning("At least 3 months of historical data are required.")
 
+       
         else:
-            history = forecast_data["monthly_revenue"].astype(float).tolist()
+            st.markdown("### Forecast Configuration")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                forecast_horizon = st.selectbox(
+                    "Forecast Horizon",
+                    options=[3, 6, 12],
+                    index=0,
+                    format_func=lambda x: f"{x} Months"
+                )
+
+            with col2:
+                window_size = st.selectbox(
+                    "Moving Average Window",
+                    options=[3, 4, 6, 12],
+                    index=0,
+                    format_func=lambda x: f"{x} Months"
+                )
+
+            history = forecast_data[
+                "monthly_revenue"
+            ].astype(float).tolist()
+
             last_month = forecast_data["month"].max()
 
             forecast_rows = []
 
-            for step in range(1, 4):
-                prediction = max(0, sum(history[-3:]) / 3)
+            for step in range(1, forecast_horizon + 1):
+                prediction = max(
+                    0,
+                    sum(history[-window_size:]) / window_size
+                )
 
-                next_month = last_month + pd.DateOffset(months=step)
+                next_month = last_month + pd.DateOffset(
+                    months=step
+                )
 
                 forecast_rows.append({
                     "month": next_month,
-                    "forecast_revenue": prediction,
+                    "forecast_revenue": prediction
                 })
 
                 history.append(prediction)
 
             forecast_df = pd.DataFrame(forecast_rows)
 
-            latest_revenue = forecast_data["monthly_revenue"].iloc[-1]
-            next_forecast = forecast_df["forecast_revenue"].iloc[0]
-            average_forecast = forecast_df["forecast_revenue"].mean()
+            latest_revenue = forecast_data[
+                "monthly_revenue"
+            ].iloc[-1]
+
+            next_forecast = forecast_df[
+                "forecast_revenue"
+            ].iloc[0]
+
+            average_forecast = forecast_df[
+                "forecast_revenue"
+            ].mean()
 
             col1, col2, col3 = st.columns(3)
 
@@ -794,7 +831,7 @@ elif page == "Sales Forecasting":
             )
 
             col3.metric(
-                "Average 3-Month Forecast",
+                f"Average {forecast_horizon}-Month Forecast",
                 f"₹{average_forecast:,.0f}"
             )
 
@@ -827,7 +864,7 @@ elif page == "Sales Forecasting":
                 y="revenue",
                 color="series",
                 markers=True,
-                title="Monthly Sales Revenue Forecast"
+                title="Interactive Monthly Sales Revenue Forecast"
             )
 
             fig.update_layout(
@@ -837,17 +874,20 @@ elif page == "Sales Forecasting":
             )
 
             style_chart(fig)
+
             st.plotly_chart(
                 fig,
-                use_container_width=True
+                width="stretch"
             )
 
             st.markdown("### Forecast Details")
 
             display_forecast = forecast_df.copy()
+
             display_forecast["month"] = (
                 display_forecast["month"].dt.strftime("%B %Y")
             )
+
             display_forecast["forecast_revenue"] = (
                 display_forecast["forecast_revenue"].map(
                     lambda value: f"₹{value:,.2f}"
@@ -865,10 +905,20 @@ elif page == "Sales Forecasting":
                 width="stretch"
             )
 
+            csv_data = forecast_df.to_csv(
+                index=False
+            ).encode("utf-8")
+
+            st.download_button(
+                label="Download Forecast CSV",
+                data=csv_data,
+                file_name="marketmind_sales_forecast.csv",
+                mime="text/csv"
+            )
+
             st.info(
-                "Method: Recursive 3-month moving average. "
-                "Each forecast month uses the previous three actual or "
-                "predicted months."
+                f"Method: Recursive {window_size}-month moving average. "
+                "Each forecast uses the previous actual or predicted months."
             )
 
             st.warning(
@@ -876,6 +926,7 @@ elif page == "Sales Forecasting":
                 "These are historical demonstration forecasts, not "
                 "real-time business predictions."
             )
+
 
             # MODEL EVALUATION
             st.markdown("### Model Performance Evaluation")
