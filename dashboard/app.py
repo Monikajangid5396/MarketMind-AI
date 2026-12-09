@@ -876,86 +876,99 @@ elif page == "Sales Forecasting":
                 "These are historical demonstration forecasts, not "
                 "real-time business predictions."
             )
-                        # MODEL EVALUATION
+
+            # MODEL EVALUATION
             st.markdown("### Model Performance Evaluation")
 
-            evaluation_results = pd.DataFrame({
-                "Model": [
-                    "Linear Regression",
-                    "Naive Baseline",
-                    "3-Month Moving Average"
-                ],
-                "MAE (₹)": [
-                    263104.48,
-                    105414.38,
-                    87572.29
-                ],
-                "RMSE (₹)": [
-                    316347.65,
-                    122300.84,
-                    98564.63
-                ],
-                "MAPE (%)": [
-                    24.90,
-                    9.31,
-                    7.98
-                ]
-            })
+            metrics_path = (
+                Path(__file__).resolve().parent.parent
+                / "data"
+                / "processed"
+                / "model_metrics.csv"
+            )
 
-            best_model = evaluation_results.loc[
-                evaluation_results["MAPE (%)"].idxmin()
+            evaluation_results = pd.read_csv(metrics_path)
+
+            evaluation_results = evaluation_results.rename(
+                columns={
+                    "MAE": "MAE (₹)",
+                    "RMSE": "RMSE (₹)",
+                    "MAPE": "MAPE (%)"
+                }
+            )
+
+            required_columns = [
+                "Model",
+                "MAE (₹)",
+                "RMSE (₹)",
+                "MAPE (%)"
             ]
 
-            st.success(
-                f"Best Performing Model: {best_model['Model']} "
-                f"with MAPE of {best_model['MAPE (%)']}%"
-            )
+            if not all(
+                column in evaluation_results.columns
+                for column in required_columns
+            ):
+                st.error("Model metrics CSV has an invalid structure.")
 
-            col1, col2, col3 = st.columns(3)
+            elif evaluation_results.empty:
+                st.warning("No model evaluation results available.")
 
-            col1.metric(
-                "Best MAE",
-                f"₹{best_model['MAE (₹)']:,.2f}"
-            )
+            else:
+                best_model = evaluation_results.loc[
+                    evaluation_results["MAPE (%)"].idxmin()
+                ]
 
-            col2.metric(
-                "Best RMSE",
-                f"₹{best_model['RMSE (₹)']:,.2f}"
-            )
+                st.success(
+                    f"Best Performing Model: {best_model['Model']} "
+                    f"with MAPE of {best_model['MAPE (%)']:.2f}%"
+                )
 
-            col3.metric(
-                "Best MAPE",
-                f"{best_model['MAPE (%)']}%"
-            )
+                col1, col2, col3 = st.columns(3)
 
-            st.markdown("#### Model Error Comparison")
+                col1.metric(
+                    "Best MAE",
+                    f"₹{best_model['MAE (₹)']:,.2f}"
+                )
 
-            comparison_fig = px.bar(
-                evaluation_results,
-                x="Model",
-                y="MAPE (%)",
-                color="Model",
-                title="MAPE Comparison Across Forecasting Models",
-                text="MAPE (%)"
-            )
+                col2.metric(
+                    "Best RMSE",
+                    f"₹{best_model['RMSE (₹)']:,.2f}"
+                )
 
-            comparison_fig.update_layout(
-                yaxis_title="Mean Absolute Percentage Error (%)",
-                xaxis_title="Forecasting Model"
-            )
+                col3.metric(
+                    "Best MAPE",
+                    f"{best_model['MAPE (%)']:.2f}%"
+                )
 
-            style_chart(comparison_fig)
+                st.markdown("#### Model Error Comparison")
 
-            st.plotly_chart(
-                comparison_fig,
-                width="stretch"
-            )
+                comparison_fig = px.bar(
+                    evaluation_results,
+                    x="Model",
+                    y="MAPE (%)",
+                    color="Model",
+                    title="MAPE Comparison Across Forecasting Models",
+                    text="MAPE (%)"
+                )
 
-            st.dataframe(
-                evaluation_results,
-                hide_index=True,
-                width="stretch"
-            )
+                comparison_fig.update_layout(
+                    yaxis_title="Mean Absolute Percentage Error (%)",
+                    xaxis_title="Forecasting Model"
+                )
+
+                style_chart(comparison_fig)
+
+                st.plotly_chart(
+                    comparison_fig,
+                    width="stretch"
+                )
+
+                st.dataframe(
+                    evaluation_results,
+                    hide_index=True,
+                    width="stretch"
+                )
+
 
     except FileNotFoundError:
         st.error("Monthly sales dataset not found. Run the data preparation script first.")
