@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 import pandas as pd
 import plotly.express as px
 from sqlalchemy import text
@@ -417,6 +418,7 @@ with st.sidebar:
         [
             "Executive Overview",
             "Sales Analytics",
+            "Sales Forecasting",
             "Customer Insights",
             "Product Performance",
             "Delivery Performance",
@@ -717,6 +719,170 @@ elif page == "Sales Analytics":
 
         except Exception as e:
             st.error(f"Unable to load sales analytics: {e}")
+
+elif page == "Sales Forecasting":
+    st.markdown("## Sales Forecasting")
+    st.caption(
+        "Monthly revenue forecasting using a 3-month moving average."
+    )
+
+    data_path = (
+        Path(__file__).resolve().parent.parent
+        / "data"
+        / "processed"
+        / "monthly_sales.csv"
+    )
+
+    try:
+        forecast_data = pd.read_csv(
+            data_path,
+            parse_dates=["month"]
+        )
+
+        forecast_data = (
+            forecast_data
+            .sort_values("month")
+            .reset_index(drop=True)
+        )
+
+        forecast_data["monthly_revenue"] = pd.to_numeric(
+            forecast_data["monthly_revenue"],
+            errors="coerce"
+        )
+
+        forecast_data = forecast_data.dropna(
+            subset=["month", "monthly_revenue"]
+        )
+
+        if len(forecast_data) < 3:
+            st.warning("At least 3 months of historical data are required.")
+
+        else:
+            history = forecast_data["monthly_revenue"].astype(float).tolist()
+            last_month = forecast_data["month"].max()
+
+            forecast_rows = []
+
+            for step in range(1, 4):
+                prediction = max(0, sum(history[-3:]) / 3)
+
+                next_month = last_month + pd.DateOffset(months=step)
+
+                forecast_rows.append({
+                    "month": next_month,
+                    "forecast_revenue": prediction,
+                })
+
+                history.append(prediction)
+
+            forecast_df = pd.DataFrame(forecast_rows)
+
+            latest_revenue = forecast_data["monthly_revenue"].iloc[-1]
+            next_forecast = forecast_df["forecast_revenue"].iloc[0]
+            average_forecast = forecast_df["forecast_revenue"].mean()
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Latest Historical Revenue",
+                f"₹{latest_revenue:,.0f}"
+            )
+
+            col2.metric(
+                "Next Month Forecast",
+                f"₹{next_forecast:,.0f}"
+            )
+
+            col3.metric(
+                "Average 3-Month Forecast",
+                f"₹{average_forecast:,.0f}"
+            )
+
+            st.markdown("### Historical Revenue vs Forecast")
+
+            actual_plot = forecast_data[
+                ["month", "monthly_revenue"]
+            ].rename(
+                columns={"monthly_revenue": "revenue"}
+            )
+
+            actual_plot["series"] = "Historical Revenue"
+
+            future_plot = forecast_df[
+                ["month", "forecast_revenue"]
+            ].rename(
+                columns={"forecast_revenue": "revenue"}
+            )
+
+            future_plot["series"] = "Forecast Revenue"
+
+            plot_df = pd.concat(
+                [actual_plot, future_plot],
+                ignore_index=True
+            )
+
+            fig = px.line(
+                plot_df,
+                x="month",
+                y="revenue",
+                color="series",
+                markers=True,
+                title="Monthly Sales Revenue Forecast"
+            )
+
+            fig.update_layout(
+                xaxis_title="Month",
+                yaxis_title="Revenue (₹)",
+                hovermode="x unified"
+            )
+
+            style_chart(fig)
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+            st.markdown("### Forecast Details")
+
+            display_forecast = forecast_df.copy()
+            display_forecast["month"] = (
+                display_forecast["month"].dt.strftime("%B %Y")
+            )
+            display_forecast["forecast_revenue"] = (
+                display_forecast["forecast_revenue"].map(
+                    lambda value: f"₹{value:,.2f}"
+                )
+            )
+
+            display_forecast.columns = [
+                "Forecast Month",
+                "Predicted Revenue"
+            ]
+
+            st.dataframe(
+                display_forecast,
+                hide_index=True,
+                width="stretch"
+            )
+
+            st.info(
+                "Method: Recursive 3-month moving average. "
+                "Each forecast month uses the previous three actual or "
+                "predicted months."
+            )
+
+            st.warning(
+                "Dataset limitation: Historical data ends in August 2018. "
+                "These are historical demonstration forecasts, not "
+                "real-time business predictions."
+            )
+
+    except FileNotFoundError:
+        st.error("Monthly sales dataset not found. Run the data preparation script first.")
+
+    except Exception as e:
+        st.error(f"Forecasting module error: {e}")
+
 
 
 # =====================================================
@@ -1439,6 +1605,7 @@ st.markdown(
     color:#647B98;
     font-size:10px;
     letter-spacing:1px;
+
 ">
     MARKETMIND AI · POWERED BY POSTGRESQL, DBT & STREAMLIT
     <br><br>
