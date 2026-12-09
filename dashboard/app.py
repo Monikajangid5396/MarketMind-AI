@@ -1280,6 +1280,178 @@ elif page == "Customer Insights":
         st.caption(
             "Showing the top 100 customers ranked by total spending."
         )
+        
+        # ---------------------------------------------
+        # CUSTOMER LIFETIME VALUE ANALYSIS
+        # ---------------------------------------------
+
+        st.divider()
+
+        st.markdown(
+            '<div class="section-heading">✦ Customer Lifetime Value Analysis</div>',
+            unsafe_allow_html=True
+        )
+
+        clv_data = get_data("""
+            SELECT
+                customer_unique_id,
+                total_orders,
+                total_spent,
+                average_order_value,
+                customer_type
+            FROM dbt_dev.fct_customer_behavior
+            WHERE total_spent IS NOT NULL
+            ORDER BY total_spent DESC
+        """)
+
+        if not clv_data.empty:
+
+            # Historical customer value segmentation
+            clv_data["value_segment"] = pd.qcut(
+                clv_data["total_spent"].rank(method="first"),
+                q=[0, 0.50, 0.80, 1.0],
+                labels=["Low Value", "Medium Value", "High Value"]
+            )
+
+            total_clv_revenue = clv_data["total_spent"].sum()
+            avg_clv = clv_data["total_spent"].mean()
+            median_clv = clv_data["total_spent"].median()
+
+            # CLV KPI cards
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric(
+                "AVERAGE HISTORICAL CLV",
+                f"₹{avg_clv:,.2f}"
+            )
+
+            c2.metric(
+                "MEDIAN CUSTOMER VALUE",
+                f"₹{median_clv:,.2f}"
+            )
+
+            c3.metric(
+                "CUSTOMER REVENUE",
+                f"₹{total_clv_revenue:,.2f}"
+            )
+
+            st.divider()
+
+            # Customer segment summary
+            segment_summary = (
+                clv_data.groupby("value_segment", observed=False)
+                .agg(
+                    customers=("customer_unique_id", "count"),
+                    revenue=("total_spent", "sum")
+                )
+                .reset_index()
+            )
+
+            segment_summary["revenue_contribution"] = (
+                segment_summary["revenue"] /
+                total_clv_revenue * 100
+            )
+
+            left, right = st.columns(2)
+
+            with left:
+                st.markdown(
+                    '<div class="section-heading">✦ Customer Value Distribution</div>',
+                    unsafe_allow_html=True
+                )
+
+                fig = px.pie(
+                    segment_summary,
+                    names="value_segment",
+                    values="customers",
+                    hole=0.65,
+                    color_discrete_sequence=[
+                        "#38D9F5",
+                        "#648BFF",
+                        "#A78BFA"
+                    ]
+                )
+
+                fig = style_chart(fig, 350)
+                st.plotly_chart(fig, width="stretch")
+
+            with right:
+                st.markdown(
+                    '<div class="section-heading">✦ Revenue Contribution</div>',
+                    unsafe_allow_html=True
+                )
+
+                fig = px.bar(
+                    segment_summary,
+                    x="value_segment",
+                    y="revenue_contribution",
+                    color="value_segment",
+                    text_auto=".1f",
+                    labels={
+                        "value_segment": "Customer Segment",
+                        "revenue_contribution": "Revenue Contribution (%)"
+                    },
+                    color_discrete_sequence=[
+                        "#38D9F5",
+                        "#648BFF",
+                        "#A78BFA"
+                    ]
+                )
+
+                fig = style_chart(fig, 350)
+                st.plotly_chart(fig, width="stretch")
+
+            st.divider()
+
+            # Top 10 valuable customers
+            st.markdown(
+                '<div class="section-heading">✦ Top 10 Most Valuable Customers</div>',
+                unsafe_allow_html=True
+            )
+
+            top_clv_customers = clv_data.head(10)
+
+            st.dataframe(
+                top_clv_customers[
+                    [
+                        "customer_unique_id",
+                        "total_orders",
+                        "total_spent",
+                        "average_order_value",
+                        "value_segment"
+                    ]
+                ],
+                width="stretch",
+                hide_index=True
+            )
+
+            # Customer spending distribution
+            st.markdown(
+                '<div class="section-heading">✦ Historical Customer Spending Distribution</div>',
+                unsafe_allow_html=True
+            )
+
+            fig = px.histogram(
+                clv_data,
+                x="total_spent",
+                nbins=40,
+                labels={
+                    "total_spent": "Historical Customer Spending"
+                }
+            )
+
+            fig = style_chart(fig, 380)
+            st.plotly_chart(fig, width="stretch")
+
+            st.caption(
+                "Historical CLV represents cumulative customer spending "
+                "in the available dataset, not predicted future revenue. "
+                "Segments are based on customer spending percentiles."
+            )
+
+        else:
+            st.info("No customer data available for CLV analysis.")
+
 
     except Exception as e:
         st.error(f"Unable to load customer insights: {e}")
