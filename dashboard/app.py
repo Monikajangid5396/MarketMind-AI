@@ -876,6 +876,86 @@ elif page == "Sales Forecasting":
                 "These are historical demonstration forecasts, not "
                 "real-time business predictions."
             )
+                        # MODEL EVALUATION
+            st.markdown("### Model Performance Evaluation")
+
+            evaluation_results = pd.DataFrame({
+                "Model": [
+                    "Linear Regression",
+                    "Naive Baseline",
+                    "3-Month Moving Average"
+                ],
+                "MAE (₹)": [
+                    263104.48,
+                    105414.38,
+                    87572.29
+                ],
+                "RMSE (₹)": [
+                    316347.65,
+                    122300.84,
+                    98564.63
+                ],
+                "MAPE (%)": [
+                    24.90,
+                    9.31,
+                    7.98
+                ]
+            })
+
+            best_model = evaluation_results.loc[
+                evaluation_results["MAPE (%)"].idxmin()
+            ]
+
+            st.success(
+                f"Best Performing Model: {best_model['Model']} "
+                f"with MAPE of {best_model['MAPE (%)']}%"
+            )
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Best MAE",
+                f"₹{best_model['MAE (₹)']:,.2f}"
+            )
+
+            col2.metric(
+                "Best RMSE",
+                f"₹{best_model['RMSE (₹)']:,.2f}"
+            )
+
+            col3.metric(
+                "Best MAPE",
+                f"{best_model['MAPE (%)']}%"
+            )
+
+            st.markdown("#### Model Error Comparison")
+
+            comparison_fig = px.bar(
+                evaluation_results,
+                x="Model",
+                y="MAPE (%)",
+                color="Model",
+                title="MAPE Comparison Across Forecasting Models",
+                text="MAPE (%)"
+            )
+
+            comparison_fig.update_layout(
+                yaxis_title="Mean Absolute Percentage Error (%)",
+                xaxis_title="Forecasting Model"
+            )
+
+            style_chart(comparison_fig)
+
+            st.plotly_chart(
+                comparison_fig,
+                width="stretch"
+            )
+
+            st.dataframe(
+                evaluation_results,
+                hide_index=True,
+                width="stretch"
+            )
 
     except FileNotFoundError:
         st.error("Monthly sales dataset not found. Run the data preparation script first.")
