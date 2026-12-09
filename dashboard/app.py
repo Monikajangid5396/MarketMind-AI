@@ -1618,6 +1618,157 @@ elif page == "Customer Insights":
         else:
             st.info("No cohort retention data available.")
 
+        # ---------------------------------------------
+        # CUSTOMER SEGMENTATION & RFM ANALYSIS
+        # ---------------------------------------------
+        st.divider()
+        st.subheader("Customer Segmentation & RFM Analysis")
+        st.caption(
+            "Understand customer value, purchasing frequency "
+            "and engagement using RFM segmentation."
+        )
+
+        rfm_df = pd.read_csv(
+            "reports/analysis/customer_segmentation.csv"
+        )
+
+        required_columns = [
+            "customer_unique_id", "recency", "frequency",
+            "monetary", "R_score", "F_score", "M_score",
+            "RFM_score", "customer_segment"
+        ]
+
+        if not all(col in rfm_df.columns for col in required_columns):
+            st.error("RFM dataset is missing required columns.")
+        else:
+            segment_summary = rfm_df.groupby("customer_segment").agg(
+                customer_count=("customer_unique_id", "nunique"),
+                total_revenue=("monetary", "sum"),
+                avg_recency=("recency", "mean"),
+                avg_frequency=("frequency", "mean"),
+                avg_monetary=("monetary", "mean")
+            ).reset_index()
+
+            total_customers = rfm_df["customer_unique_id"].nunique()
+            total_revenue = rfm_df["monetary"].sum()
+
+            high_value_segments = [
+                "Champions", "Loyal Customers", "Potential Loyalists"
+            ]
+            risk_segments = ["At Risk", "Lost Customers"]
+
+            high_value_count = rfm_df[
+                rfm_df["customer_segment"].isin(high_value_segments)
+            ]["customer_unique_id"].nunique()
+
+            risk_count = rfm_df[
+                rfm_df["customer_segment"].isin(risk_segments)
+            ]["customer_unique_id"].nunique()
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric("Analyzed Customers", f"{total_customers:,}")
+            col2.metric("Customer Segments", f"{len(segment_summary)}")
+            col3.metric("High-Value Customers", f"{high_value_count:,}")
+            col4.metric("At-Risk & Lost Customers", f"{risk_count:,}")
+
+            st.caption(
+                f"RFM customer revenue: ₹{total_revenue:,.2f} | "
+                f"At-risk/lost share: "
+                f"{risk_count / total_customers * 100:.1f}%"
+            )
+
+            st.markdown("### Customer Segment Distribution")
+
+            chart_col1, chart_col2 = st.columns(2)
+
+            with chart_col1:
+                fig = px.pie(
+                    segment_summary,
+                    names="customer_segment",
+                    values="customer_count",
+                    hole=0.55,
+                    title="Customer Distribution by Segment"
+                )
+                fig = style_chart(fig, 400)
+                st.plotly_chart(fig, width="stretch")
+
+            with chart_col2:
+                revenue_summary = segment_summary.sort_values(
+                    "total_revenue", ascending=False
+                )
+
+                fig = px.bar(
+                    revenue_summary,
+                    x="customer_segment",
+                    y="total_revenue",
+                    color="customer_segment",
+                    title="Revenue Contribution by Segment",
+                    labels={
+                        "customer_segment": "Customer Segment",
+                        "total_revenue": "Revenue (₹)"
+                    },
+                    text_auto=".2s"
+                )
+                fig.update_layout(showlegend=False, xaxis_tickangle=-25)
+                fig = style_chart(fig, 400)
+                st.plotly_chart(fig, width="stretch")
+
+            st.markdown("### RFM Score Analysis")
+
+            score_summary = rfm_df.groupby("customer_segment").agg(
+                R=("R_score", "mean"),
+                F=("F_score", "mean"),
+                M=("M_score", "mean")
+            )
+
+            fig = px.imshow(
+                score_summary,
+                text_auto=".2f",
+                aspect="auto",
+                color_continuous_scale="Blues",
+                labels={
+                    "x": "RFM Dimension",
+                    "y": "Customer Segment",
+                    "color": "Average Score"
+                },
+                title="Average Recency, Frequency & Monetary Scores"
+            )
+            fig = style_chart(fig, 350)
+            st.plotly_chart(fig, width="stretch")
+
+            st.markdown("### Explore Individual Customer Segments")
+
+            selected_segment = st.selectbox(
+                "Select Customer Segment",
+                sorted(rfm_df["customer_segment"].unique())
+            )
+
+            filtered_customers = rfm_df[
+                rfm_df["customer_segment"] == selected_segment
+            ].sort_values("monetary", ascending=False)
+
+            st.write(
+                f"**{selected_segment}:** "
+                f"{len(filtered_customers):,} customers"
+            )
+
+            display_columns = [
+                "customer_unique_id", "recency", "frequency",
+                "monetary", "R_score", "F_score", "M_score", "RFM_score"
+            ]
+
+            st.dataframe(
+                filtered_customers[display_columns].head(100),
+                width="stretch",
+                hide_index=True
+            )
+
+            st.caption(
+                "Showing up to 100 customers, sorted by monetary value. "
+                "RFM scores are based on the existing segmentation model."
+            )
+
     except Exception as e:
         st.error(f"Unable to load customer insights: {e}")
 
