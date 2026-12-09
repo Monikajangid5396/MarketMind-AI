@@ -1453,6 +1453,171 @@ elif page == "Customer Insights":
             st.info("No customer data available for CLV analysis.")
 
 
+        # ---------------------------------------------
+        # CUSTOMER COHORT RETENTION ANALYSIS
+        # ---------------------------------------------
+        st.divider()
+        st.subheader("Customer Cohort Retention Analysis")
+
+        cohort_query = """
+        WITH customer_orders AS (
+            SELECT DISTINCT
+                customer_unique_id,
+                order_id,
+                DATE_TRUNC('month', order_purchase_timestamp)::date AS order_month
+            FROM dbt_dev.int_orders_enriched
+            WHERE order_status = 'delivered'
+              AND customer_unique_id IS NOT NULL
+              AND order_purchase_timestamp IS NOT NULL
+        ),
+
+        customer_cohorts AS (
+            SELECT
+                customer_unique_id,
+                MIN(order_month) AS cohort_month
+            FROM customer_orders
+            GROUP BY customer_unique_id
+        ),
+
+        cohort_sizes AS (
+            SELECT
+                cohort_month,
+                COUNT(*) AS cohort_size
+            FROM customer_cohorts
+            GROUP BY cohort_month
+        ),
+
+        cohort_activity AS (
+            SELECT DISTINCT
+                o.customer_unique_id,
+                c.cohort_month,
+                o.order_month,
+                (
+                    EXTRACT(YEAR FROM AGE(o.order_month, c.cohort_month)) * 12
+                    + EXTRACT(MONTH FROM AGE(o.order_month, c.cohort_month))
+                )::integer AS cohort_index
+            FROM customer_orders o
+            JOIN customer_cohorts c
+              ON o.customer_unique_id = c.customer_unique_id
+        ),
+
+        max_month AS (
+            SELECT MAX(order_month) AS latest_month
+            FROM customer_orders
+        ),
+
+        cohort_periods AS (
+            SELECT
+                cm.cohort_month,
+                gs.cohort_index
+            FROM (
+                SELECT DISTINCT cohort_month
+                FROM customer_cohorts
+            ) cm
+            CROSS JOIN max_month m
+            CROSS JOIN LATERAL generate_series(
+                0,
+                (
+                    EXTRACT(YEAR FROM AGE(m.latest_month, cm.cohort_month)) * 12
+                    + EXTRACT(MONTH FROM AGE(m.latest_month, cm.cohort_month))
+                )::integer
+            ) AS gs(cohort_index)
+        )
+
+        SELECT
+            p.cohort_month,
+            p.cohort_index,
+            s.cohort_size,
+            COUNT(DISTINCT a.customer_unique_id) AS active_customers,
+            ROUND(
+                COUNT(DISTINCT a.customer_unique_id)::numeric
+                / NULLIF(s.cohort_size, 0) * 100,
+                2
+            ) AS retention_rate
+        FROM cohort_periods p
+        JOIN cohort_sizes s
+          ON p.cohort_month = s.cohort_month
+        LEFT JOIN cohort_activity a
+          ON a.cohort_month = p.cohort_month
+         AND a.cohort_index = p.cohort_index
+        GROUP BY
+            p.cohort_month,
+            p.cohort_index,
+            s.cohort_size
+        ORDER BY
+            p.cohort_month,
+            p.cohort_index;
+        """
+
+        cohort_data = get_data(cohort_query)
+
+        if not cohort_data.empty:
+            cohort_data["cohort_month"] = pd.to_datetime(
+                cohort_data["cohort_month"]
+            )
+
+            # Cohort retention matrix
+            retention_matrix = cohort_data.pivot(
+                index="cohort_month",
+                columns="cohort_index",
+                values="retention_rate"
+            )
+
+            retention_matrix.index = retention_matrix.index.strftime("%Y-%m")
+            retention_matrix = retention_matrix.astype(float)
+
+            st.caption(
+                "Each row represents customers acquired in a particular month. "
+                "Columns show their retention in subsequent months. "
+                "Only delivered orders are included."
+            )
+
+            cohort_metric = st.selectbox(
+                "Select Cohort Metric",
+                ["Retention Rate (%)", "Active Customers"],
+                key="cohort_metric"
+            )
+
+            if cohort_metric == "Retention Rate (%)":
+                heatmap_data = retention_matrix
+                color_label = "Retention (%)"
+                chart_title = "Monthly Customer Retention Heatmap"
+                text_format = ".1f"
+            else:
+                heatmap_data = cohort_data.pivot(
+                    index="cohort_month",
+                    columns="cohort_index",
+                    values="active_customers"
+                )
+                heatmap_data.index = heatmap_data.index.strftime("%Y-%m")
+                color_label = "Active Customers"
+                chart_title = "Monthly Active Customer Cohorts"
+                text_format = "d"
+
+            fig = px.imshow(
+                heatmap_data,
+                text_auto=text_format,
+                aspect="auto",
+                color_continuous_scale="Blues",
+                labels={
+                    "x": "Months Since First Purchase",
+                    "y": "Cohort Month",
+                    "color": color_label
+                },
+                title=chart_title
+            )
+
+            fig.update_layout(height=550)
+            fig = style_chart(fig, 550)
+            st.plotly_chart(fig, width="stretch")
+
+            st.caption(
+                "A 0% retention value means no customers from that cohort "
+                "made a delivered purchase in that observed month."
+            )
+        else:
+            st.info("No cohort retention data available.")
+
     except Exception as e:
         st.error(f"Unable to load customer insights: {e}")
 
