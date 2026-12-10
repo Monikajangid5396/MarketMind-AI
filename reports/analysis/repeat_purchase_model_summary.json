@@ -1,0 +1,29 @@
+{
+    "best_model": "Logistic Regression (C=0.1)",
+    "validation_average_precision": 0.005174379537459857,
+    "test_average_precision": 0.00500788521243249,
+    "test_roc_auc": 0.5903465608465609,
+    "optimal_threshold": 0.7273106100978911,
+    "test_precision": 0.005361930294906166,
+    "test_recall": 0.044444444444444446,
+    "test_f1_score": 0.009569377990430622,
+    "cutoff_date": "2018-07-19 00:00:00",
+    "observation_end": "2018-10-17 23:59:59",
+    "total_customers": 84225,
+    "repeat_customers": 226,
+    "non_repeat_customers": 83999,
+    "feature_columns": [
+        "total_orders",
+        "total_spent",
+        "average_order_value",
+        "recency_days",
+        "avg_days_between_orders",
+        "customer_tenure_days",
+        "orders_last_30_days",
+        "spend_last_30_days",
+        "orders_last_60_days",
+        "spend_last_60_days",
+        "orders_last_90_days",
+        "spend_last_90_days"
+    ]
+}
