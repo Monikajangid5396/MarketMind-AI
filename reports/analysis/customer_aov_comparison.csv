@@ -1,0 +1,3 @@
+customer_type,total_orders,total_revenue,average_order_value,median_order_value
+One-time Customer,90557,14558104.56,160.761780536016,105.39
+Repeat Customer,5921,864357.21,145.981626414457,100.5

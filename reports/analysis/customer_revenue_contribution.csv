@@ -1,0 +1,3 @@
+customer_type,total_customers,total_revenue,average_customer_revenue,average_orders,revenue_contribution_pct
+One-time Customer,90557,14558104.56,160.761780536016,1.0,94.4
+Repeat Customer,2801,864357.21,308.5887932881114,2.1138878971795787,5.6
