@@ -34,7 +34,7 @@ DATA_DIR = BASE_DIR / "data" / "raw"
 OUTPUT_DIR = BASE_DIR / "reports" / "analysis"
 MODEL_DIR = BASE_DIR / "reports" / "models"
 
-CUTOFF_DATE = pd.Timestamp("2018-07-19 00:00:00")
+CUTOFF_DATE = pd.Timestamp("2018-04-20 00:00:00")
 OBSERVATION_END = pd.Timestamp("2018-10-17 23:59:59")
 
 RANDOM_STATE = 42
@@ -182,3 +182,129 @@ print("\nCustomers with 2+ historical orders:")
 print(
     (customer_features["total_orders"] >= 2).sum()
 )
+# --------------------------------------------------
+# 6. REPEAT-CUSTOMER CHURN ANALYSIS
+# --------------------------------------------------
+
+repeat_customers = customer_features[
+    customer_features["total_orders"] >= 2
+].copy()
+
+print("\nREPEAT-CUSTOMER CHURN ANALYSIS")
+print("Total repeat customers:", len(repeat_customers))
+
+print("\nChurn distribution:")
+print(repeat_customers["churn"].value_counts())
+
+print("\nChurn percentage:")
+print(
+    repeat_customers["churn"]
+    .value_counts(normalize=True)
+    .mul(100)
+    .round(2)
+)
+
+print("\nRepeat customer summary:")
+print(
+    repeat_customers[
+        ["total_orders", "recency_days", "total_spent", "churn"]
+    ].describe()
+)
+# --------------------------------------------------
+# 7. REPEAT CUSTOMER BEHAVIOR ANALYSIS
+# --------------------------------------------------
+
+print("\nREPEAT CUSTOMER ORDER FREQUENCY")
+
+print(
+    repeat_customers["total_orders"]
+    .value_counts()
+    .sort_index()
+)
+
+print("\nRECENCY DISTRIBUTION")
+
+print(
+    pd.cut(
+        repeat_customers["recency_days"],
+        bins=[-1, 30, 60, 90, 180, 365, float("inf")],
+        labels=[
+            "0-30 days",
+            "31-60 days",
+            "61-90 days",
+            "91-180 days",
+            "181-365 days",
+            "365+ days",
+        ],
+    ).value_counts().sort_index()
+)
+# --------------------------------------------------
+# 8. OBSERVATION WINDOW ANALYSIS
+# --------------------------------------------------
+
+print("\nOBSERVATION WINDOW ANALYSIS")
+
+for days in [90, 120, 150, 180]:
+
+    window_end = CUTOFF_DATE + pd.Timedelta(days=days)
+
+    window_orders = orders[
+        (orders["order_purchase_timestamp"] > CUTOFF_DATE)
+        & (orders["order_purchase_timestamp"] <= window_end)
+        & (orders["order_status"] == "delivered")
+    ]
+
+    active_ids = set(window_orders["customer_unique_id"])
+
+    retained = repeat_customers[
+        repeat_customers["customer_unique_id"].isin(active_ids)
+    ]
+
+    churned_count = len(repeat_customers) - len(retained)
+
+    print(f"\n{days}-day window:")
+    print("Retained customers:", len(retained))
+    print("Inactive customers:", churned_count)
+    
+    
+# --------------------------------------------------
+# 9. RECENTLY ACTIVE REPEAT CUSTOMER COHORT
+# --------------------------------------------------
+
+active_repeat_customers = repeat_customers[
+    (repeat_customers["total_orders"] >= 2)
+    & (repeat_customers["recency_days"] <= 180)
+].copy()
+
+print("\nRECENTLY ACTIVE REPEAT CUSTOMERS")
+
+print("Total customers:", len(active_repeat_customers))
+
+print("\nChurn distribution:")
+print(active_repeat_customers["churn"].value_counts())
+
+print("\nChurn percentage:")
+print(
+    active_repeat_customers["churn"]
+    .value_counts(normalize=True)
+    .mul(100)
+    .round(2)
+)
+
+# --------------------------------------------------
+# 10. SAVE CHURN COHORT DATASET
+# --------------------------------------------------
+
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+cohort_file = OUTPUT_DIR / "customer_churn_cohort.csv"
+
+active_repeat_customers.to_csv(
+    cohort_file,
+    index=False,
+)
+
+print("\nChurn cohort dataset saved!")
+print("File:", cohort_file)
+print("Total records:", len(active_repeat_customers))
+print("Features:", active_repeat_customers.columns.tolist())
