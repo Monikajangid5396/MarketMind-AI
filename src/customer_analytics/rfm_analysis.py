@@ -45,9 +45,15 @@ order_payments = payments.groupby("order_id", as_index=False).agg(
 rfm_data = customer_orders.merge(
     order_payments,
     on="order_id",
-    how="inner",
+    how="left",
     validate="one_to_one"
 )
+
+missing_payment_orders = rfm_data["monetary_value"].isna().sum()
+
+rfm_data["monetary_value"] = rfm_data["monetary_value"].fillna(0)
+
+print("Orders without payment records:", missing_payment_orders)
 
 # -----------------------------------
 # 4. CALCULATE RFM METRICS

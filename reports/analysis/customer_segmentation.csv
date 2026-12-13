@@ -9385,7 +9385,7 @@ customer_unique_id,recency,frequency,monetary,R_score,F_score,M_score,RFM_score,
 198dc221b76657718f8c38d49daa83c9,546,1,1284.25,1,1,5,115,Lost Customers
 198e17643365cf7185782ee2bf6d8213,62,1,92.79,5,1,3,513,Need Attention
 198fa73f9282fb46d9b5b5c25394b7e1,9,1,66.02,5,1,2,512,Need Attention
-19907f11bb921f810c74da2d118ac218,291,1,87.36,2,1,2,212,Lost Customers
+19907f11bb921f810c74da2d118ac218,291,1,87.36,2,1,3,213,Lost Customers
 1990af267e5300ecf794b03e463b87b2,66,1,46.0,5,1,1,511,Need Attention
 19910c841d1a94e48ebcc0fe8a49d07e,67,1,42.51,5,1,1,511,Need Attention
 19913c41a2d6a9192020f85be51811e5,111,1,95.81,4,1,3,413,Need Attention
@@ -47881,6 +47881,7 @@ customer_unique_id,recency,frequency,monetary,R_score,F_score,M_score,RFM_score,
 830bfef2c7154008273c7e293965718f,31,1,369.22,5,1,5,515,Need Attention
 830c4fabc12e6fecebe876391f445025,205,1,40.1,3,1,1,311,Need Attention
 830cc5a0496b600ec46404c8988cbe27,453,1,229.79,1,1,5,115,Lost Customers
+830d5b7aaa3b6f1e9ad63703bec97d23,714,1,0.0,1,1,1,111,Lost Customers
 830d72ce810033f58fb01ceb44cd250c,499,1,315.76,1,1,5,115,Lost Customers
 830ec3bccd5bb489d899baa454cb03d0,211,1,99.52,3,1,3,313,Need Attention
 830ec4bec4a5b574b3830e2242096439,189,1,40.68,3,1,1,311,Need Attention
@@ -51689,7 +51690,7 @@ customer_unique_id,recency,frequency,monetary,R_score,F_score,M_score,RFM_score,
 8dffa3165d189110cdbe104f7f948f1f,170,1,509.2,4,1,5,415,Need Attention
 8e01028f9e35736a083d15e48ed32abf,106,1,101.5,4,1,3,413,Need Attention
 8e0275b5c7fb6f05e312a1079a674410,265,2,425.46,3,2,5,325,Need Attention
-8e0276972086a72d845ee0fe5123b9b3,382,1,137.07,1,1,4,114,Lost Customers
+8e0276972086a72d845ee0fe5123b9b3,382,1,137.07,2,1,4,214,Lost Customers
 8e02f2db173adfe360ad90294cf5d412,142,1,180.22,4,1,4,414,Need Attention
 8e0390a6ef234dc0bfc8abfceb9d3f54,58,1,162.89,5,1,4,514,Need Attention
 8e0453d76b63c9d14f15a0f2e43716cf,337,1,195.68,2,1,4,214,Lost Customers
@@ -53872,7 +53873,7 @@ customer_unique_id,recency,frequency,monetary,R_score,F_score,M_score,RFM_score,
 93f052569579cf36abf95afa0f76286d,200,1,39.24,3,1,1,311,Need Attention
 93f0dfb62bef782f0b248268f81f7681,51,1,112.09,5,1,3,513,Need Attention
 93f105f20edb24e18548b88b8accdca3,108,1,63.83,4,1,2,412,Need Attention
-93f1158544fa4075589b56a144be8041,268,1,46.75,2,1,1,211,Lost Customers
+93f1158544fa4075589b56a144be8041,268,1,46.75,3,1,1,311,Need Attention
 93f2d8883e0762ac2222ba7698b22f41,279,1,65.09,2,1,2,212,Lost Customers
 93f3172571913479f3cdbd041da2d3b1,126,1,241.25,4,1,5,415,Need Attention
 93f420e37d92cd7518e2b6c5db4cd95c,341,1,123.36,2,1,3,213,Lost Customers
@@ -60119,7 +60120,7 @@ a4b1243a3712eefc2d8ae5d053a1d298,585,1,133.09,1,1,4,114,Lost Customers
 a4b1f228f759c39008a45d610484d475,388,1,34.53,1,1,1,111,Lost Customers
 a4b23a88a97763faff732368794be4d1,78,1,573.56,5,1,5,515,Need Attention
 a4b2fd32d91063b821961ac5fb4dcf8a,292,1,407.26,2,1,5,215,Lost Customers
-a4b357709fff755b2816f24acf4852cb,23,1,55.26,5,1,1,511,Need Attention
+a4b357709fff755b2816f24acf4852cb,23,1,55.26,5,1,2,512,Need Attention
 a4b3cf3225b3e3cb1a61e63091692b4a,258,1,45.09,3,1,1,311,Need Attention
 a4b405a47666e60990bc6f5dbf5aae65,358,1,95.3,2,1,3,213,Lost Customers
 a4b42d9f42134ec64d43b6acac13c1cd,407,1,105.28,1,1,3,113,Lost Customers
