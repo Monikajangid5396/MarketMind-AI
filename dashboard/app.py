@@ -1,4 +1,4 @@
-﻿from datetime import timedelta
+from datetime import timedelta
 import os
 from pathlib import Path
 import pandas as pd
@@ -14,7 +14,6 @@ from db import engine, get_data, test_connection
 
 st.set_page_config(
     page_title="MarketMind AI | Intelligence Platform",
-    page_icon="ðŸ“Š",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -360,12 +359,12 @@ with st.sidebar:
         '<div style="margin-top:16px;display:inline-block;padding:6px 11px;'
         'border-radius:20px;background:rgba(34,211,238,0.10);'
         'border:1px solid rgba(34,211,238,0.25);color:#67E8F9;'
-        'font-size:9px;font-weight:600;">â— SYSTEM ONLINE</div>'
+        'font-size:9px;font-weight:600;">SYSTEM ONLINE</div>'
         if db_ok
         else '<div style="margin-top:16px;display:inline-block;padding:6px 11px;'
         'border-radius:20px;background:rgba(248,113,113,0.12);'
         'border:1px solid rgba(248,113,113,0.30);color:#FCA5A5;'
-        'font-size:9px;font-weight:600;">â— DB CHECK NEEDED</div>'
+        'font-size:9px;font-weight:600;">DB CHECK NEEDED</div>'
     )
 
     st.markdown(
@@ -375,7 +374,7 @@ with st.sidebar:
             border-bottom: 1px solid rgba(148,163,184,0.18);
             margin-bottom: 25px;
         ">
-            <div style="font-size:32px;margin-bottom:12px;">ðŸ“Š</div>
+            <div style="font-size:32px;margin-bottom:12px;"></div>
             <div style="
                 font-size:22px;
                 font-weight:800;
@@ -447,9 +446,9 @@ with st.sidebar:
             color:#A3B4C9;
             line-height:2.3;
         ">
-            <span style="color:#38D9F5;">â—</span> PostgreSQL Database<br>
-            <span style="color:#38D9F5;">â—</span> dbt Transformation Layer<br>
-            <span style="color:#38D9F5;">â—</span> Streamlit Analytics
+            PostgreSQL Database<br>
+            dbt Transformation Layer<br>
+            Streamlit Analytics
         </div>
 
         <div style="
@@ -460,7 +459,7 @@ with st.sidebar:
             color:#64748B;
             letter-spacing:1px;
         ">
-            MARKETMIND AI Â· VERSION 1.0
+            MARKETMIND AI | VERSION 1.0
         </div>
         """,
         unsafe_allow_html=True,
@@ -494,10 +493,10 @@ if page == "Executive Overview":
         )
 
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("ðŸ›’ TOTAL ORDERS", f"{int(sales.iloc[0]['total_orders']):,}")
-        c2.metric("ðŸ’Ž TOTAL REVENUE", f"â‚¹{float(sales.iloc[0]['total_revenue']):,.2f}")
-        c3.metric("ðŸ“ˆ AVG. ORDER VALUE", f"â‚¹{float(sales.iloc[0]['avg_order_value']):,.2f}")
-        c4.metric("ðŸ‘¥ TOTAL CUSTOMERS", f"{int(customers.iloc[0]['total_customers']):,}")
+        c1.metric("TOTAL ORDERS", f"{int(sales.iloc[0]['total_orders']):,}")
+        c2.metric("TOTAL REVENUE", f"R${float(sales.iloc[0]['total_revenue']):,.2f}")
+        c3.metric(" AVG. ORDER VALUE", f"R${float(sales.iloc[0]['avg_order_value']):,.2f}")
+        c4.metric("TOTAL CUSTOMERS", f"{int(customers.iloc[0]['total_customers']):,}")
 
         st.divider()
 
@@ -527,7 +526,7 @@ if page == "Executive Overview":
         left, right = st.columns([1.8, 1])
 
         with left:
-            st.markdown('<div class="section-heading">âœ¦ Revenue Performance</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-heading">Revenue Performance</div>', unsafe_allow_html=True)
             st.markdown('<div class="panel-note">Monthly revenue trend across the business</div>', unsafe_allow_html=True)
 
             if not monthly_revenue.empty:
@@ -536,7 +535,7 @@ if page == "Executive Overview":
                     x="month",
                     y="revenue",
                     markers=True,
-                    labels={"month": "Month", "revenue": "Revenue (â‚¹)"},
+                    labels={"month": "Month", "revenue": "Revenue (R$)"},
                 )
                 fig.update_traces(
                     line=dict(color="#38D9F5", width=3),
@@ -549,7 +548,7 @@ if page == "Executive Overview":
                 st.info("No monthly revenue data available.")
 
         with right:
-            st.markdown('<div class="section-heading">âœ¦ Order Distribution</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-heading">Order Distribution</div>', unsafe_allow_html=True)
             st.markdown('<div class="panel-note">Orders by current status</div>', unsafe_allow_html=True)
 
             if not order_status.empty:
@@ -571,7 +570,7 @@ if page == "Executive Overview":
 
         st.divider()
 
-        st.markdown('<div class="section-heading">âœ¦ Order Status Details</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-heading">Order Status Details</div>', unsafe_allow_html=True)
         st.dataframe(order_status, width="stretch", hide_index=True)
 
     except Exception as e:
@@ -659,9 +658,9 @@ elif page == "Sales Analytics":
                 )
 
             c1, c2, c3 = st.columns(3)
-            c1.metric("ðŸ›’ TOTAL ORDERS", f"{int(summary.iloc[0]['total_orders']):,}")
-            c2.metric("ðŸ’Ž TOTAL REVENUE", f"â‚¹{float(summary.iloc[0]['revenue']):,.2f}")
-            c3.metric("ðŸ“ˆ AVG. ORDER VALUE", f"â‚¹{float(summary.iloc[0]['avg_order_value']):,.2f}")
+            c1.metric("TOTAL ORDERS", f"{int(summary.iloc[0]['total_orders']):,}")
+            c2.metric("TOTAL REVENUE", f"R${float(summary.iloc[0]['revenue']):,.2f}")
+            c3.metric(" AVG. ORDER VALUE", f"R${float(summary.iloc[0]['avg_order_value']):,.2f}")
 
             st.divider()
 
@@ -669,7 +668,7 @@ elif page == "Sales Analytics":
 
             with left:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Monthly Revenue Performance</div>',
+                    '<div class="section-heading">Monthly Revenue Performance</div>',
                     unsafe_allow_html=True,
                 )
                 if not monthly.empty:
@@ -677,7 +676,7 @@ elif page == "Sales Analytics":
                         monthly,
                         x="month",
                         y="revenue",
-                        labels={"month": "Month", "revenue": "Revenue (â‚¹)"},
+                        labels={"month": "Month", "revenue": "Revenue (R$)"},
                     )
                     fig.update_traces(
                         line=dict(color="#38D9F5", width=3),
@@ -690,7 +689,7 @@ elif page == "Sales Analytics":
 
             with right:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Payment Distribution</div>',
+                    '<div class="section-heading">Payment Distribution</div>',
                     unsafe_allow_html=True,
                 )
                 if not payments.empty:
@@ -713,7 +712,7 @@ elif page == "Sales Analytics":
             st.divider()
 
             st.markdown(
-                '<div class="section-heading">âœ¦ Payment Method Details</div>',
+                '<div class="section-heading">Payment Method Details</div>',
                 unsafe_allow_html=True,
             )
             st.dataframe(payments, width="stretch", hide_index=True)
@@ -823,17 +822,17 @@ elif page == "Sales Forecasting":
 
             col1.metric(
                 "Latest Historical Revenue",
-                f"â‚¹{latest_revenue:,.0f}"
+                f"R${latest_revenue:,.0f}"
             )
 
             col2.metric(
                 "Next Month Forecast",
-                f"â‚¹{next_forecast:,.0f}"
+                f"R${next_forecast:,.0f}"
             )
 
             col3.metric(
                 f"Average {forecast_horizon}-Month Forecast",
-                f"â‚¹{average_forecast:,.0f}"
+                f"R${average_forecast:,.0f}"
             )
 
             st.markdown("### Historical Revenue vs Forecast")
@@ -870,7 +869,7 @@ elif page == "Sales Forecasting":
 
             fig.update_layout(
                 xaxis_title="Month",
-                yaxis_title="Revenue (â‚¹)",
+                yaxis_title="Revenue (R$)",
                 hovermode="x unified"
             )
 
@@ -891,7 +890,7 @@ elif page == "Sales Forecasting":
 
             display_forecast["forecast_revenue"] = (
                 display_forecast["forecast_revenue"].map(
-                    lambda value: f"â‚¹{value:,.2f}"
+                    lambda value: f"R${value:,.2f}"
                 )
             )
 
@@ -943,16 +942,16 @@ elif page == "Sales Forecasting":
 
             evaluation_results = evaluation_results.rename(
                 columns={
-                    "MAE": "MAE (â‚¹)",
-                    "RMSE": "RMSE (â‚¹)",
+                    "MAE": "MAE (R$)",
+                    "RMSE": "RMSE (R$)",
                     "MAPE": "MAPE (%)"
                 }
             )
 
             required_columns = [
                 "Model",
-                "MAE (â‚¹)",
-                "RMSE (â‚¹)",
+                "MAE (R$)",
+                "RMSE (R$)",
                 "MAPE (%)"
             ]
 
@@ -979,12 +978,12 @@ elif page == "Sales Forecasting":
 
                 col1.metric(
                     "Best MAE",
-                    f"â‚¹{best_model['MAE (â‚¹)']:,.2f}"
+                    f"R${best_model['MAE (R$)']:,.2f}"
                 )
 
                 col2.metric(
                     "Best RMSE",
-                    f"â‚¹{best_model['RMSE (â‚¹)']:,.2f}"
+                    f"R${best_model['RMSE (R$)']:,.2f}"
                 )
 
                 col3.metric(
@@ -1077,22 +1076,22 @@ elif page == "Customer Insights":
         c1, c2, c3, c4 = st.columns(4)
 
         c1.metric(
-            "ðŸ‘¥ TOTAL CUSTOMERS",
+            "TOTAL CUSTOMERS",
             f"{total_customers:,}"
         )
 
         c2.metric(
-            "ðŸ” REPEAT CUSTOMERS",
+            " REPEAT CUSTOMERS",
             f"{repeat_customers:,}"
         )
 
         c3.metric(
-            "ðŸ’° TOTAL CUSTOMER SPEND",
-            f"â‚¹{total_spent:,.2f}"
+            "TOTAL CUSTOMER SPEND",
+            f"R${total_spent:,.2f}"
         )
 
         c4.metric(
-            "ðŸ“ˆ REPEAT CUSTOMER RATE",
+            " REPEAT CUSTOMER RATE",
             f"{repeat_rate:.2f}%"
         )
 
@@ -1116,7 +1115,7 @@ elif page == "Customer Insights":
 
         with left:
             st.markdown(
-                '<div class="section-heading">âœ¦ Customer Segmentation</div>',
+                '<div class="section-heading">Customer Segmentation</div>',
                 unsafe_allow_html=True
             )
 
@@ -1147,7 +1146,7 @@ elif page == "Customer Insights":
 
         with right:
             st.markdown(
-                '<div class="section-heading">âœ¦ Customer Spending</div>',
+                '<div class="section-heading">Customer Spending</div>',
                 unsafe_allow_html=True
             )
 
@@ -1159,7 +1158,7 @@ elif page == "Customer Insights":
                     color="customer_type",
                     labels={
                         "customer_type": "Customer Type",
-                        "total_spent": "Total Spending (â‚¹)"
+                        "total_spent": "Total Spending (R$)"
                     },
                     color_discrete_sequence=[
                         "#38D9F5",
@@ -1204,7 +1203,7 @@ elif page == "Customer Insights":
 
         with left:
             st.markdown(
-                '<div class="section-heading">âœ¦ Top Customer States</div>',
+                '<div class="section-heading">Top Customer States</div>',
                 unsafe_allow_html=True
             )
 
@@ -1226,7 +1225,7 @@ elif page == "Customer Insights":
 
         with right:
             st.markdown(
-                '<div class="section-heading">âœ¦ Top Customer Cities</div>',
+                '<div class="section-heading">Top Customer Cities</div>',
                 unsafe_allow_html=True
             )
 
@@ -1253,7 +1252,7 @@ elif page == "Customer Insights":
         # ---------------------------------------------
 
         st.markdown(
-            '<div class="section-heading">âœ¦ Customer Performance Details</div>',
+            '<div class="section-heading">Customer Performance Details</div>',
             unsafe_allow_html=True
         )
 
@@ -1289,7 +1288,7 @@ elif page == "Customer Insights":
         st.divider()
 
         st.markdown(
-            '<div class="section-heading">âœ¦ Customer Lifetime Value Analysis</div>',
+            '<div class="section-heading">Customer Lifetime Value Analysis</div>',
             unsafe_allow_html=True
         )
 
@@ -1323,17 +1322,17 @@ elif page == "Customer Insights":
 
             c1.metric(
                 "AVERAGE HISTORICAL CLV",
-                f"â‚¹{avg_clv:,.2f}"
+                f"R${avg_clv:,.2f}"
             )
 
             c2.metric(
                 "MEDIAN CUSTOMER VALUE",
-                f"â‚¹{median_clv:,.2f}"
+                f"R${median_clv:,.2f}"
             )
 
             c3.metric(
                 "CUSTOMER REVENUE",
-                f"â‚¹{total_clv_revenue:,.2f}"
+                f"R${total_clv_revenue:,.2f}"
             )
 
             st.divider()
@@ -1357,7 +1356,7 @@ elif page == "Customer Insights":
 
             with left:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Customer Value Distribution</div>',
+                    '<div class="section-heading">Customer Value Distribution</div>',
                     unsafe_allow_html=True
                 )
 
@@ -1378,7 +1377,7 @@ elif page == "Customer Insights":
 
             with right:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Revenue Contribution</div>',
+                    '<div class="section-heading">Revenue Contribution</div>',
                     unsafe_allow_html=True
                 )
 
@@ -1406,7 +1405,7 @@ elif page == "Customer Insights":
 
             # Top 10 valuable customers
             st.markdown(
-                '<div class="section-heading">âœ¦ Top 10 Most Valuable Customers</div>',
+                '<div class="section-heading">Top 10 Most Valuable Customers</div>',
                 unsafe_allow_html=True
             )
 
@@ -1428,7 +1427,7 @@ elif page == "Customer Insights":
 
             # Customer spending distribution
             st.markdown(
-                '<div class="section-heading">âœ¦ Historical Customer Spending Distribution</div>',
+                '<div class="section-heading">Historical Customer Spending Distribution</div>',
                 unsafe_allow_html=True
             )
 
@@ -1943,7 +1942,7 @@ elif page == "Customer Insights":
             col4.metric("At-Risk & Lost Customers", f"{risk_count:,}")
 
             st.caption(
-                f"RFM customer revenue: â‚¹{total_revenue:,.2f} | "
+                f"RFM customer revenue: R${total_revenue:,.2f} | "
                 f"At-risk/lost share: "
                 f"{risk_count / total_customers * 100:.1f}%"
             )
@@ -1976,7 +1975,7 @@ elif page == "Customer Insights":
                     title="Revenue Contribution by Segment",
                     labels={
                         "customer_segment": "Customer Segment",
-                        "total_revenue": "Revenue (â‚¹)"
+                        "total_revenue": "Revenue (R$)"
                     },
                     text_auto=".2s"
                 )
@@ -2071,10 +2070,10 @@ elif page == "Product Performance":
 
             c1, c2, c3, c4 = st.columns(4)
 
-            c1.metric("ðŸ“¦ TOTAL PRODUCTS", f"{total_products:,}")
-            c2.metric("ðŸ›’ UNITS SOLD", f"{int(total_units):,}")
-            c3.metric("ðŸ’Ž PRODUCT REVENUE", f"â‚¹{total_revenue:,.2f}")
-            c4.metric("ðŸ“ˆ AVG. SELLING PRICE", f"â‚¹{avg_price:,.2f}")
+            c1.metric("TOTAL PRODUCTS", f"{total_products:,}")
+            c2.metric(" UNITS SOLD", f"{int(total_units):,}")
+            c3.metric(" PRODUCT REVENUE", f"R${total_revenue:,.2f}")
+            c4.metric(" AVG. SELLING PRICE", f"R${avg_price:,.2f}")
 
             st.divider()
 
@@ -2099,7 +2098,7 @@ elif page == "Product Performance":
 
             with left:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Category Revenue Performance</div>',
+                    '<div class="section-heading">Category Revenue Performance</div>',
                     unsafe_allow_html=True
                 )
 
@@ -2110,7 +2109,7 @@ elif page == "Product Performance":
                         y="category",
                         orientation="h",
                         labels={
-                            "revenue": "Revenue (â‚¹)",
+                            "revenue": "Revenue (R$)",
                             "category": "Product Category"
                         },
                         color="revenue",
@@ -2124,7 +2123,7 @@ elif page == "Product Performance":
 
             with right:
                 st.markdown(
-                    '<div class="section-heading">âœ¦ Category Distribution</div>',
+                    '<div class="section-heading">Category Distribution</div>',
                     unsafe_allow_html=True
                 )
 
@@ -2151,7 +2150,7 @@ elif page == "Product Performance":
 
             # Top selling products
             st.markdown(
-                '<div class="section-heading">âœ¦ Top 10 Best-Selling Products</div>',
+                '<div class="section-heading">Top 10 Best-Selling Products</div>',
                 unsafe_allow_html=True
             )
 
@@ -2176,7 +2175,7 @@ elif page == "Product Performance":
 
             # Category details
             st.markdown(
-                '<div class="section-heading">âœ¦ Category Performance Details</div>',
+                '<div class="section-heading">Category Performance Details</div>',
                 unsafe_allow_html=True
             )
 
@@ -2188,7 +2187,7 @@ elif page == "Product Performance":
 
             # Product details
             st.markdown(
-                '<div class="section-heading">âœ¦ Product Performance Details</div>',
+                '<div class="section-heading">Product Performance Details</div>',
                 unsafe_allow_html=True
             )
 
@@ -2277,27 +2276,27 @@ elif page == "Delivery Performance":
         c1, c2, c3, c4 = st.columns(4)
 
         c1.metric(
-            "ðŸ“¦ DELIVERED ORDERS",
+            " DELIVERED ORDERS",
             f"{total_delivered:,}"
         )
 
         c2.metric(
-            "âœ… ON-TIME PERFORMANCE",
+            " ON-TIME PERFORMANCE",
             f"{delivery_rate:.2f}%"
         )
 
         c3.metric(
-            "âš ï¸ LATE DELIVERIES",
+            " LATE DELIVERIES",
             f"{late_orders:,}"
         )
 
         c4.metric(
-            "ðŸšš AVG. DELIVERY TIME",
+            " AVG. DELIVERY TIME",
             f"{avg_delivery_days:.2f} days"
         )
 
         st.caption(
-            f"Additional insight: {not_delivered:,} orders not delivered Â· "
+            f"Additional insight: {not_delivered:,} orders not delivered  "
             f"Late orders average {avg_late_delay:.2f} days beyond estimate."
         )
 
@@ -2345,7 +2344,7 @@ elif page == "Delivery Performance":
 
         with left:
             st.markdown(
-                '<div class="section-heading">âœ¦ Monthly Delivery Performance</div>',
+                '<div class="section-heading">Monthly Delivery Performance</div>',
                 unsafe_allow_html=True
             )
 
@@ -2380,7 +2379,7 @@ elif page == "Delivery Performance":
 
         with right:
             st.markdown(
-                '<div class="section-heading">âœ¦ Delivery Outcome Distribution</div>',
+                '<div class="section-heading">Delivery Outcome Distribution</div>',
                 unsafe_allow_html=True
             )
 
@@ -2424,7 +2423,7 @@ elif page == "Delivery Performance":
         # -------------------------------------------------
 
         st.markdown(
-            '<div class="section-heading">âœ¦ Delivery Status Summary</div>',
+            '<div class="section-heading">Delivery Status Summary</div>',
             unsafe_allow_html=True
         )
 
@@ -2456,7 +2455,7 @@ elif page == "Delivery Performance":
         # -------------------------------------------------
 
         st.markdown(
-            '<div class="section-heading">âœ¦ Delivery Performance Details</div>',
+            '<div class="section-heading">Delivery Performance Details</div>',
             unsafe_allow_html=True
         )
 
@@ -2509,7 +2508,7 @@ st.markdown(
     letter-spacing:1px;
 
 ">
-    MARKETMIND AI Â· POWERED BY POSTGRESQL, DBT & STREAMLIT
+    MARKETMIND AI  POWERED BY POSTGRESQL, DBT & STREAMLIT
     <br><br>
     INTELLIGENCE THAT DRIVES BETTER DECISIONS
 </div>
