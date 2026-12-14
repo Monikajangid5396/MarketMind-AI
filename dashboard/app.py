@@ -2509,6 +2509,7 @@ elif page == "Delivery Performance":
 
 
 
+
 # =====================================================
 # FOOTER
 # =====================================================
@@ -2517,18 +2518,17 @@ st.divider()
 
 st.markdown(
     """
-<div style="
-    text-align:center;
-    padding:15px 0;
-    color:#647B98;
-    font-size:10px;
-    letter-spacing:1px;
-
-">
-    MARKETMIND AI  POWERED BY POSTGRESQL, DBT & STREAMLIT
-    <br><br>
-    INTELLIGENCE THAT DRIVES BETTER DECISIONS
-</div>
-""",
+    <div style="
+        text-align: center;
+        padding: 15px 0;
+        color: #647B98;
+        font-size: 10px;
+        letter-spacing: 1px;
+    ">
+        MARKETMIND AI | POWERED BY POSTGRESQL, DBT & STREAMLIT
+        <br><br>
+        INTELLIGENCE THAT DRIVES BETTER DECISIONS
+    </div>
+    """,
     unsafe_allow_html=True,
 )
