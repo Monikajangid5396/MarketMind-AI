@@ -570,8 +570,25 @@ if page == "Executive Overview":
 
         st.divider()
 
-        st.markdown('<div class="section-heading">Order Status Details</div>', unsafe_allow_html=True)
-        st.dataframe(order_status, width="stretch", hide_index=True)
+        st.markdown(
+            '<div class="section-heading">Order Status Details</div>',
+            unsafe_allow_html=True
+        )
+
+        st.dataframe(
+            order_status,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "order_status": st.column_config.TextColumn(
+                    "Order Status"
+                ),
+                "total_orders": st.column_config.NumberColumn(
+                    "Total Orders",
+                    format="%d"
+                )
+            }
+        )
 
     except Exception as e:
         st.error(f"Unable to load executive overview: {e}")
