@@ -1,4 +1,5 @@
 ﻿from datetime import timedelta
+import os
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
@@ -1617,6 +1618,275 @@ elif page == "Customer Insights":
             )
         else:
             st.info("No cohort retention data available.")
+
+        # ---------------------------------------------
+        # CUSTOMER CHURN & RETENTION ANALYSIS
+        # ---------------------------------------------
+        st.divider()
+        st.subheader("Customer Churn & Retention Analysis")
+
+        st.caption(
+            "Analyze inactivity patterns among recently active "
+            "repeat customers using the historical observation window."
+        )
+
+        churn_file = "reports/analysis/customer_churn_cohort.csv"
+
+        if os.path.exists(churn_file):
+            churn_df = pd.read_csv(churn_file)
+
+            required_churn_columns = [
+                "customer_unique_id",
+                "total_orders",
+                "total_spent",
+                "average_order_value",
+                "recency_days",
+                "customer_tenure_days",
+                "future_orders",
+                "churn"
+            ]
+
+            missing_columns = [
+                col for col in required_churn_columns
+                if col not in churn_df.columns
+            ]
+
+            if missing_columns:
+                st.error(
+                    f"Missing churn columns: {missing_columns}"
+                )
+            else:
+                churn_df["churn"] = pd.to_numeric(
+                    churn_df["churn"], errors="coerce"
+                )
+
+                churn_df = churn_df.dropna(
+                    subset=["churn"]
+                )
+
+                churn_df["churn"] = churn_df["churn"].astype(int)
+
+                churn_df = churn_df[
+                    churn_df["churn"].isin([0, 1])
+                ].copy()
+
+                total_churn_customers = len(churn_df)
+
+                inactive_count = int(
+                    (churn_df["churn"] == 1).sum()
+                )
+
+                retained_count = int(
+                    (churn_df["churn"] == 0).sum()
+                )
+
+                inactivity_rate = (
+                    inactive_count / total_churn_customers * 100
+                    if total_churn_customers else 0
+                )
+
+                retention_rate = (
+                    retained_count / total_churn_customers * 100
+                    if total_churn_customers else 0
+                )
+
+                # KPI CARDS
+                k1, k2, k3, k4 = st.columns(4)
+
+                k1.metric(
+                    "ANALYZED CUSTOMERS",
+                    f"{total_churn_customers:,}"
+                )
+
+                k2.metric(
+                    "INACTIVE CUSTOMERS",
+                    f"{inactive_count:,}"
+                )
+
+                k3.metric(
+                    "OBSERVED INACTIVITY RATE",
+                    f"{inactivity_rate:.2f}%"
+                )
+
+                k4.metric(
+                    "OBSERVED RETENTION RATE",
+                    f"{retention_rate:.2f}%"
+                )
+
+                st.info(
+                    "Scope: This analysis covers recently active repeat "
+                    "customers only. Inactivity is based on the historical "
+                    "observation window and does not confirm permanent churn."
+                )
+
+                st.divider()
+
+                # INACTIVITY DISTRIBUTION
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    churn_distribution = pd.DataFrame({
+                        "Customer Status": [
+                            "Retained", "Inactive"
+                        ],
+                        "Customers": [
+                            retained_count, inactive_count
+                        ]
+                    })
+
+                    fig = px.pie(
+                        churn_distribution,
+                        names="Customer Status",
+                        values="Customers",
+                        hole=0.55,
+                        title="Customer Inactivity Distribution"
+                    )
+
+                    fig.update_traces(
+                        textinfo="percent+label"
+                    )
+
+                    fig = style_chart(fig, 400)
+                    st.plotly_chart(
+                        fig, 
+                        width="stretch",
+                        key="churn_distribution_chart"
+                    )
+
+                with col2:
+                    spending_comparison = (
+                        churn_df.groupby("churn")["total_spent"]
+                        .mean()
+                        .reset_index()
+                    )
+
+                    spending_comparison["Customer Status"] = (
+                        spending_comparison["churn"].map({
+                            0: "Retained",
+                            1: "Inactive"
+                        })
+                    )
+
+                    fig = px.bar(
+                        spending_comparison,
+                        x="Customer Status",
+                        y="total_spent",
+                        color="Customer Status",
+                        text_auto=".2f",
+                        title="Average Customer Spending by Status",
+                        labels={
+                            "total_spent": "Average Spending (R$)",
+                            "Customer Status": "Customer Status"
+                        }
+                    )
+
+                    fig = style_chart(fig, 400)
+                    st.plotly_chart(
+                        fig, width="stretch", key="churn_spending_chart"
+                    )
+
+                
+                # RECENCY DISTRIBUTION
+                churn_df["customer_status"] = churn_df["churn"].map({
+                    0: "Retained",
+                    1: "Inactive"
+                })
+
+                fig = px.histogram(
+                    churn_df,
+                    x="recency_days",
+                    color="customer_status",
+                    nbins=25,
+                    barmode="overlay",
+                    opacity=0.7,
+                    title="Customer Recency Distribution",
+                    labels={
+                        "recency_days": "Days Since Last Purchase",
+                        "customer_status": "Customer Status"
+                    },
+                    category_orders={
+                        "customer_status": ["Retained", "Inactive"]
+                    }
+                )
+
+                fig = style_chart(fig, 400)
+                st.plotly_chart(
+                    fig, 
+                    width="stretch",
+                    key="churn_recency_chart"
+                )
+
+
+                # CUSTOMER DETAILS
+                st.subheader("Customer Churn Details")
+
+                status_filter = st.selectbox(
+                    "Select Customer Status",
+                    ["All", "Retained", "Inactive"],
+                    key="churn_status_filter"
+                )
+
+                filtered_churn = churn_df.copy()
+
+                if status_filter == "Retained":
+                    filtered_churn = filtered_churn[
+                        filtered_churn["churn"] == 0
+                    ]
+                elif status_filter == "Inactive":
+                    filtered_churn = filtered_churn[
+                        filtered_churn["churn"] == 1
+                    ]
+
+                display_columns = [
+                    "customer_unique_id",
+                    "total_orders",
+                    "total_spent",
+                    "recency_days",
+                    "customer_tenure_days",
+                    "churn"
+                ]
+
+                display_df = filtered_churn[
+                    display_columns
+                ].copy()
+
+                display_df["customer_unique_id"] = (
+                    display_df["customer_unique_id"]
+                    .astype(str)
+                    .str[:8] + "..."
+                )
+
+                display_df["Customer Status"] = (
+                    display_df["churn"].map({
+                        0: "Retained",
+                        1: "Inactive"
+                    })
+                )
+
+                display_df = display_df.drop(
+                    columns=["churn"]
+                )
+
+                display_df = display_df.sort_values(
+                    "recency_days",
+                    ascending=False
+                )
+
+                st.dataframe(
+                    display_df.head(100),
+                    width="stretch",
+                    hide_index=True
+                )
+
+                st.caption(
+                    "Showing up to 100 customers. Customer IDs are "
+                    "masked to protect customer privacy."
+                )
+
+        else:
+            st.warning(
+                "Customer churn analysis file not found."
+            )
 
         # ---------------------------------------------
         # CUSTOMER SEGMENTATION & RFM ANALYSIS
