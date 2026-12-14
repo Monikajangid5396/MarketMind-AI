@@ -1,4 +1,5 @@
-﻿from datetime import timedelta
+﻿
+from datetime import timedelta
 import os
 from pathlib import Path
 import pandas as pd
@@ -7,6 +8,7 @@ from sqlalchemy import text
 import streamlit as st
 
 from db import engine, get_data, test_connection
+
 
 # =====================================================
 # PAGE CONFIGURATION
