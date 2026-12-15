@@ -739,10 +739,11 @@ elif page == "Sales Analytics":
         except Exception as e:
             st.error(f"Unable to load sales analytics: {e}")
 
+
 elif page == "Sales Forecasting":
     st.markdown("## Sales Forecasting")
     st.caption(
-        "Monthly revenue forecasting using a 3-month moving average."
+        "Monthly revenue forecasting using a configurable moving average."
     )
 
     data_path = (
@@ -774,9 +775,10 @@ elif page == "Sales Forecasting":
         )
 
         if len(forecast_data) < 3:
-            st.warning("At least 3 months of historical data are required.")
+            st.warning(
+                "At least 3 months of historical data are required."
+            )
 
-       
         else:
             st.markdown("### Forecast Configuration")
 
@@ -807,9 +809,12 @@ elif page == "Sales Forecasting":
             forecast_rows = []
 
             for step in range(1, forecast_horizon + 1):
+
+                recent_values = history[-window_size:]
+
                 prediction = max(
                     0,
-                    sum(history[-window_size:]) / window_size
+                    sum(recent_values) / len(recent_values)
                 )
 
                 next_month = last_month + pd.DateOffset(
@@ -892,7 +897,7 @@ elif page == "Sales Forecasting":
                 hovermode="x unified"
             )
 
-            style_chart(fig)
+            fig = style_chart(fig)
 
             st.plotly_chart(
                 fig,
@@ -940,108 +945,254 @@ elif page == "Sales Forecasting":
                 "Each forecast uses the previous actual or predicted months."
             )
 
+            historical_end = forecast_data["month"].max().strftime(
+                "%B %Y"
+            )
+
             st.warning(
-                "Dataset limitation: Historical data ends in August 2018. "
+                f"Dataset limitation: Historical data ends in {historical_end}. "
                 "These are historical demonstration forecasts, not "
                 "real-time business predictions."
             )
+            
+            # ---------------------------------------------
+            # MODEL PERFORMANCE EVALUATION
+            # ---------------------------------------------
 
-
-            # MODEL EVALUATION
+            st.divider()
             st.markdown("### Model Performance Evaluation")
 
-            metrics_path = (
+            evaluation_path = (
                 Path(__file__).resolve().parent.parent
                 / "data"
                 / "processed"
-                / "model_metrics.csv"
+                / "moving_average_evaluation.csv"
             )
 
-            evaluation_results = pd.read_csv(metrics_path)
+            try:
+                evaluation_data = pd.read_csv(
+                    evaluation_path,
+                    parse_dates=["month"]
+                )
 
-            evaluation_results = evaluation_results.rename(
-                columns={
-                    "MAE": "MAE (R$)",
-                    "RMSE": "RMSE (R$)",
-                    "MAPE": "MAPE (%)"
-                }
-            )
-
-            required_columns = [
-                "Model",
-                "MAE (R$)",
-                "RMSE (R$)",
-                "MAPE (%)"
-            ]
-
-            if not all(
-                column in evaluation_results.columns
-                for column in required_columns
-            ):
-                st.error("Model metrics CSV has an invalid structure.")
-
-            elif evaluation_results.empty:
-                st.warning("No model evaluation results available.")
-
-            else:
-                best_model = evaluation_results.loc[
-                    evaluation_results["MAPE (%)"].idxmin()
+                required_columns = [
+                    "month",
+                    "actual_revenue",
+                    "moving_average",
+                    "baseline"
                 ]
 
-                st.success(
-                    f"Best Performing Model: {best_model['Model']} "
-                    f"with MAPE of {best_model['MAPE (%)']:.2f}%"
+                if not all(
+                    column in evaluation_data.columns
+                    for column in required_columns
+                ):
+                    st.error(
+                        "Model evaluation CSV has an invalid structure."
+                    )
+
+                else:
+                    evaluation_data = evaluation_data.dropna(
+                        subset=required_columns
+                    )
+
+                    if evaluation_data.empty:
+                        st.warning(
+                            "No valid model evaluation records available."
+                        )
+
+                    else:
+                        actual = evaluation_data[
+                            "actual_revenue"
+                        ].astype(float)
+
+                        moving_predictions = evaluation_data[
+                            "moving_average"
+                        ].astype(float)
+
+                        baseline_predictions = evaluation_data[
+                            "baseline"
+                        ].astype(float)
+
+                        def calculate_metrics(actual, predicted):
+                            errors = actual - predicted
+
+                            mae = errors.abs().mean()
+
+                            rmse = (
+                                (errors ** 2).mean()
+                            ) ** 0.5
+
+                            non_zero = actual != 0
+
+                            mape = (
+                                (
+                                    errors[non_zero].abs()
+                                    / actual[non_zero].abs()
+                                ).mean() * 100
+                                if non_zero.any()
+                                else float("nan")
+                            )
+
+                            return mae, rmse, mape
+
+                        moving_metrics = calculate_metrics(
+                            actual,
+                            moving_predictions
+                        )
+
+                        baseline_metrics = calculate_metrics(
+                            actual,
+                            baseline_predictions
+                        )
+
+                        metrics_df = pd.DataFrame({
+                            "Model": [
+                                "Moving Average",
+                                "Naive Baseline"
+                            ],
+                            "MAE (R$)": [
+                                moving_metrics[0],
+                                baseline_metrics[0]
+                            ],
+                            "RMSE (R$)": [
+                                moving_metrics[1],
+                                baseline_metrics[1]
+                            ],
+                            "MAPE (%)": [
+                                moving_metrics[2],
+                                baseline_metrics[2]
+                            ]
+                        })
+
+                        best_model = metrics_df.loc[
+                            metrics_df["MAPE (%)"].idxmin()
+                        ]
+
+                        st.success(
+                            f"Best Performing Model: {best_model['Model']} "
+                            f"with MAPE of {best_model['MAPE (%)']:.2f}%"
+                        )
+
+                        st.caption(
+                            f"Evaluation period: "
+                            f"{evaluation_data['month'].min():%B %Y} "
+                            f"to {evaluation_data['month'].max():%B %Y} "
+                            f"({len(evaluation_data)} test months)"
+                        )
+
+                        st.markdown("#### Moving Average Performance")
+
+                        col1, col2, col3 = st.columns(3)
+
+                        col1.metric(
+                            "MAE",
+                            f"R${moving_metrics[0]:,.2f}"
+                        )
+
+                        col2.metric(
+                            "RMSE",
+                            f"R${moving_metrics[1]:,.2f}"
+                        )
+
+                        col3.metric(
+                            "MAPE",
+                            f"{moving_metrics[2]:.2f}%"
+                        )
+
+                        st.markdown("#### Model Error Comparison")
+
+                        comparison_fig = px.bar(
+                            metrics_df,
+                            x="Model",
+                            y="MAPE (%)",
+                            color="Model",
+                            text="MAPE (%)",
+                            title="MAPE Comparison: Moving Average vs Naive Baseline"
+                        )
+
+                        comparison_fig.update_layout(
+                            xaxis_title="Forecasting Model",
+                            yaxis_title="MAPE (%)"
+                        )
+
+                        comparison_fig = style_chart(
+                            comparison_fig
+                        )
+
+                        st.plotly_chart(
+                            comparison_fig,
+                            width="stretch"
+                        )
+
+                        st.markdown("#### Actual vs Predicted Revenue")
+
+                        prediction_plot = evaluation_data.melt(
+                            id_vars=["month"],
+                            value_vars=[
+                                "actual_revenue",
+                                "moving_average",
+                                "baseline"
+                            ],
+                            var_name="series",
+                            value_name="revenue"
+                        )
+
+                        prediction_plot["series"] = (
+                            prediction_plot["series"].map({
+                                "actual_revenue": "Actual Revenue",
+                                "moving_average": "Moving Average",
+                                "baseline": "Naive Baseline"
+                            })
+                        )
+
+                        prediction_fig = px.line(
+                            prediction_plot,
+                            x="month",
+                            y="revenue",
+                            color="series",
+                            markers=True,
+                            title="Actual Revenue vs Model Predictions"
+                        )
+
+                        prediction_fig.update_layout(
+                            xaxis_title="Month",
+                            yaxis_title="Revenue (R$)",
+                            hovermode="x unified"
+                        )
+
+                        prediction_fig = style_chart(
+                            prediction_fig
+                        )
+
+                        st.plotly_chart(
+                            prediction_fig,
+                            width="stretch"
+                        )
+
+                        st.markdown("#### Detailed Model Metrics")
+
+                        st.dataframe(
+                            metrics_df.round(2),
+                            hide_index=True,
+                            width="stretch"
+                        )
+
+            except FileNotFoundError:
+                st.warning(
+                    "Model evaluation file not found. "
+                    "Run scripts/evaluate_moving_average.py first."
                 )
 
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric(
-                    "Best MAE",
-                    f"R${best_model['MAE (R$)']:,.2f}"
+            except Exception as evaluation_error:
+                st.error(
+                    f"Unable to load model evaluation: {evaluation_error}"
                 )
-
-                col2.metric(
-                    "Best RMSE",
-                    f"R${best_model['RMSE (R$)']:,.2f}"
-                )
-
-                col3.metric(
-                    "Best MAPE",
-                    f"{best_model['MAPE (%)']:.2f}%"
-                )
-
-                st.markdown("#### Model Error Comparison")
-
-                comparison_fig = px.bar(
-                    evaluation_results,
-                    x="Model",
-                    y="MAPE (%)",
-                    color="Model",
-                    title="MAPE Comparison Across Forecasting Models",
-                    text="MAPE (%)"
-                )
-
-                comparison_fig.update_layout(
-                    yaxis_title="Mean Absolute Percentage Error (%)",
-                    xaxis_title="Forecasting Model"
-                )
-
-                style_chart(comparison_fig)
-
-                st.plotly_chart(
-                    comparison_fig,
-                    width="stretch"
-                )
-
-                st.dataframe(
-                    evaluation_results,
-                    hide_index=True,
-                    width="stretch"
-                )
-
 
     except FileNotFoundError:
-        st.error("Monthly sales dataset not found. Run the data preparation script first.")
+        st.error(
+            "Monthly sales dataset not found. "
+            "Run the data preparation script first."
+        )
 
     except Exception as e:
         st.error(f"Forecasting module error: {e}")
