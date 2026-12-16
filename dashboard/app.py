@@ -1304,6 +1304,166 @@ elif page == "Sales Forecasting":
                             width="stretch"
                         )
 
+                        
+
+                        # ---------------------------------------------
+                        # RESIDUAL ANALYSIS DASHBOARD
+                        # ---------------------------------------------
+
+                        st.divider()
+                        st.markdown("### Forecast Residual Analysis")
+
+                        residual_path = (
+                            Path(__file__).resolve().parent.parent
+                            / "data"
+                            / "processed"
+                            / "forecast_residual_analysis.csv"
+                        )
+
+                        residual_metrics_path = (
+                            Path(__file__).resolve().parent.parent
+                            / "data"
+                            / "processed"
+                            / "residual_summary_metrics.csv"
+                        )
+
+                        try:
+                            residual_data = pd.read_csv(
+                                residual_path,
+                                parse_dates=["month"]
+                            )
+
+                            residual_metrics = pd.read_csv(
+                                residual_metrics_path
+                            )
+
+                            # ACTUAL VS PREDICTED
+                            st.markdown(
+                                "#### Actual vs Predicted Revenue"
+                            )
+
+                            prediction_comparison = residual_data[
+                                [
+                                    "month",
+                                    "actual_revenue",
+                                    "moving_average_predicted"
+                                ]
+                            ].melt(
+                                id_vars="month",
+                                var_name="Revenue Type",
+                                value_name="Revenue"
+                            )
+
+                            prediction_comparison["Revenue Type"] = (
+                                prediction_comparison["Revenue Type"].map({
+                                    "actual_revenue": "Actual Revenue",
+                                    "moving_average_predicted":
+                                        "Moving Average Prediction"
+                                })
+                            )
+
+                            prediction_fig = px.line(
+                                prediction_comparison,
+                                x="month",
+                                y="Revenue",
+                                color="Revenue Type",
+                                markers=True,
+                                title="Actual vs Moving Average Predictions"
+                            )
+
+                            prediction_fig.update_layout(
+                                xaxis_title="Month",
+                                yaxis_title="Revenue (R$)"
+                            )
+
+                            prediction_fig = style_chart(
+                                prediction_fig,
+                                400
+                            )
+
+                            st.plotly_chart(
+                                prediction_fig,
+                                width="stretch"
+                            )
+
+                            # RESIDUAL DISTRIBUTION
+                            st.markdown(
+                                "#### Moving Average Residual Distribution"
+                            )
+
+                            residual_fig = px.histogram(
+                                residual_data,
+                                x="moving_average_residual",
+                                nbins=6,
+                                title="Distribution of Forecast Errors"
+                            )
+
+                            residual_fig.update_layout(
+                                xaxis_title="Residual (R$)",
+                                yaxis_title="Frequency"
+                            )
+
+                            residual_fig = style_chart(
+                                residual_fig,
+                                350
+                            )
+
+                            st.plotly_chart(
+                                residual_fig,
+                                width="stretch"
+                            )
+
+                            # MODEL-WISE RESIDUAL COMPARISON
+                            st.markdown(
+                                "#### Model-wise Mean Residual Comparison"
+                            )
+
+                            residual_fig = px.bar(
+                                residual_metrics,
+                                x="Model",
+                                y="Mean Residual",
+                                color="Model",
+                                title="Average Residual by Forecasting Model"
+                            )
+
+                            residual_fig.update_layout(
+                                xaxis_title="Forecasting Model",
+                                yaxis_title="Mean Residual (R$)"
+                            )
+
+                            residual_fig = style_chart(
+                                residual_fig,
+                                400
+                            )
+
+                            st.plotly_chart(
+                                residual_fig,
+                                width="stretch"
+                            )
+
+                            # RESIDUAL SUMMARY TABLE
+                            st.markdown(
+                                "#### Detailed Residual Metrics"
+                            )
+
+                            st.dataframe(
+                                residual_metrics.round(2),
+                                hide_index=True,
+                                width="stretch"
+                            )
+
+                        except FileNotFoundError:
+                            st.warning(
+                                "Residual analysis files not found. "
+                                "Run scripts/evaluate_holt_winters.py first."
+                            )
+
+                        except Exception as residual_error:
+                            st.error(
+                                f"Unable to load residual analysis: "
+                                f"{residual_error}"
+                            )
+
                         st.caption(
                             "Evaluation uses a six-month historical holdout "
                             "period from March 2018 to August 2018. "

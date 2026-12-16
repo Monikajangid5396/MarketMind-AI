@@ -191,6 +191,105 @@ metrics_df = metrics_df.sort_values(
 ).reset_index(drop=True)
 
 # -------------------------------------------------
+# RESIDUAL ANALYSIS
+# -------------------------------------------------
+
+residuals = pd.DataFrame({
+    "month": df["month"].iloc[split_index:].values,
+    "actual_revenue": test
+})
+
+for model_name, predictions in models.items():
+
+    safe_name = (
+        model_name.lower()
+        .replace(" ", "_")
+    )
+
+    residuals[f"{safe_name}_predicted"] = predictions
+
+    residuals[f"{safe_name}_residual"] = (
+        test - predictions
+    )
+
+    residuals[f"{safe_name}_absolute_error"] = (
+        np.abs(test - predictions)
+    )
+
+RESIDUAL_PATH = (
+    PROJECT_ROOT / "data" / "processed"
+    / "forecast_residual_analysis.csv"
+)
+
+residuals.to_csv(
+    RESIDUAL_PATH,
+    index=False
+)
+
+print("\nRESIDUAL ANALYSIS")
+
+print(
+    residuals.to_string(
+        index=False,
+        float_format=lambda x: f"{x:,.2f}"
+    )
+)
+
+print("\nResidual analysis saved:", RESIDUAL_PATH)
+
+# -------------------------------------------------
+# RESIDUAL SUMMARY METRICS
+# -------------------------------------------------
+
+residual_summary = []
+
+for model_name, predictions in models.items():
+
+    model_residuals = test - predictions
+
+    residual_summary.append({
+        "Model": model_name,
+        "Mean Residual": np.mean(model_residuals),
+        "Residual Std Dev": np.std(
+            model_residuals,
+            ddof=1
+        ),
+        "Mean Absolute Error": np.mean(
+            np.abs(model_residuals)
+        ),
+        "Max Overestimation": np.min(model_residuals),
+        "Max Underestimation": np.max(model_residuals)
+    })
+
+residual_summary_df = pd.DataFrame(
+    residual_summary
+)
+
+RESIDUAL_METRICS_PATH = (
+    PROJECT_ROOT / "data" / "processed"
+    / "residual_summary_metrics.csv"
+)
+
+residual_summary_df.to_csv(
+    RESIDUAL_METRICS_PATH,
+    index=False
+)
+
+print("\nRESIDUAL SUMMARY METRICS")
+
+print(
+    residual_summary_df.to_string(
+        index=False,
+        float_format=lambda x: f"{x:,.2f}"
+    )
+)
+
+print(
+    "\nResidual summary saved:",
+    RESIDUAL_METRICS_PATH
+)
+
+# -------------------------------------------------
 # SAVE PREDICTIONS
 # -------------------------------------------------
 
