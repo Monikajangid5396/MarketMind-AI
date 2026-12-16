@@ -1336,6 +1336,14 @@ elif page == "Sales Forecasting":
                             residual_metrics = pd.read_csv(
                                 residual_metrics_path
                             )
+                            acf_path = (
+                               Path(__file__).resolve().parent.parent
+                               / "data"
+                               / "processed"
+                               / "forecast_acf_analysis.csv"
+                            )
+
+                            acf_data = pd.read_csv(acf_path)
 
                             # ACTUAL VS PREDICTED
                             st.markdown(
@@ -1451,6 +1459,54 @@ elif page == "Sales Forecasting":
                                 hide_index=True,
                                 width="stretch"
                             )
+                            
+                            # ---------------------------------------------
+                            # RESIDUAL AUTOCORRELATION ANALYSIS
+                            # ---------------------------------------------
+
+                            st.divider()
+
+                            st.markdown("#### Residual Autocorrelation (ACF)")
+
+                            acf_fig = px.line(
+                                acf_data[acf_data["Lag"] > 0],
+                                x="Lag",
+                                y="Autocorrelation",
+                                color="Model",
+                                markers=True,
+                                title="Residual Autocorrelation by Forecasting Model",
+                                labels={
+                                    "Lag": "Time Lag (Months)",
+                                    "Autocorrelation": "Autocorrelation",
+                                    "Model": "Forecasting Model"
+                                }
+                            )
+
+                            acf_fig.add_hline(
+                                y=0,
+                                line_dash="dash",
+                                line_color="gray"
+                            )
+
+                            acf_fig.update_layout(
+                                height=450,
+                                hovermode="x unified"
+                            )
+
+                            acf_fig = style_chart(acf_fig, 450)
+
+                            st.plotly_chart(
+                                acf_fig,
+                                key="forecast_residual_acf_chart",
+                                width="stretch"
+                            )
+
+                            st.caption(
+                                "Exploratory diagnostic only: ACF is calculated "
+                                "from six monthly test residuals. This sample is "
+                                "too small for reliable statistical conclusions."
+                            )
+
 
                         except FileNotFoundError:
                             st.warning(

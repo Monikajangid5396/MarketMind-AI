@@ -6,7 +6,7 @@ from pathlib import Path
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
-
+from statsmodels.tsa.stattools import acf
 # -------------------------------------------------
 # PROJECT PATHS
 # -------------------------------------------------
@@ -287,6 +287,63 @@ print(
 print(
     "\nResidual summary saved:",
     RESIDUAL_METRICS_PATH
+)
+
+# -------------------------------------------------
+# RESIDUAL AUTOCORRELATION (ACF) ANALYSIS
+# -------------------------------------------------
+
+acf_results = []
+
+for model_name, predictions in models.items():
+
+    model_residuals = test - predictions
+
+    # Six test observations are too few for
+    # statistically reliable autocorrelation analysis.
+    # Calculate lag 1-3 for exploratory inspection only.
+
+    acf_values = acf(
+        model_residuals,
+        nlags=3,
+        fft=False
+    )
+
+    for lag, acf_value in enumerate(acf_values):
+
+        acf_results.append({
+            "Model": model_name,
+            "Lag": lag,
+            "Autocorrelation": acf_value
+        })
+
+acf_df = pd.DataFrame(acf_results)
+
+ACF_PATH = (
+    PROJECT_ROOT / "data" / "processed"
+    / "forecast_acf_analysis.csv"
+)
+
+acf_df.to_csv(
+    ACF_PATH,
+    index=False
+)
+
+print("\nRESIDUAL AUTOCORRELATION ANALYSIS")
+
+print(
+    acf_df.to_string(
+        index=False,
+        float_format=lambda x: f"{x:.4f}"
+    )
+)
+
+print("\nACF analysis saved:", ACF_PATH)
+
+print(
+    "\nNOTE: ACF results are exploratory only. "
+    "The six-month test sample is too small "
+    "for reliable statistical conclusions."
 )
 
 # -------------------------------------------------
