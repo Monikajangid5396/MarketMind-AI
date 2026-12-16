@@ -1188,6 +1188,140 @@ elif page == "Sales Forecasting":
                     f"Unable to load model evaluation: {evaluation_error}"
                 )
 
+            # ---------------------------------------------
+            # ADVANCED FORECASTING MODEL COMPARISON
+            # ---------------------------------------------
+
+            st.divider()
+            st.markdown("### Advanced Forecasting Model Comparison")
+
+            comparison_path = (
+                Path(__file__).resolve().parent.parent
+                / "data"
+                / "processed"
+                / "forecast_model_comparison.csv"
+            )
+
+            try:
+                comparison_data = pd.read_csv(comparison_path)
+
+                required_columns = [
+                    "Model",
+                    "MAE",
+                    "RMSE",
+                    "MAPE"
+                ]
+
+                if not all(
+                    col in comparison_data.columns
+                    for col in required_columns
+                ):
+                    st.error(
+                        "Advanced model comparison file has an invalid structure."
+                    )
+
+                elif comparison_data.empty:
+                    st.warning(
+                        "No advanced forecasting results available."
+                    )
+
+                else:
+                    comparison_data = comparison_data.dropna(
+                        subset=required_columns
+                    )
+
+                    if comparison_data.empty:
+                        st.warning(
+                            "No valid model comparison records available."
+                        )
+
+                    else:
+                        best_model = comparison_data.loc[
+                            comparison_data["MAPE"].idxmin()
+                        ]
+
+                        st.success(
+                            f"Best Model: {best_model['Model']} "
+                            f"| MAPE: {best_model['MAPE']:.2f}%"
+                        )
+
+                        col1, col2, col3 = st.columns(3)
+
+                        col1.metric(
+                            "Best Model MAE",
+                            f"R${best_model['MAE']:,.2f}"
+                        )
+
+                        col2.metric(
+                            "Best Model RMSE",
+                            f"R${best_model['RMSE']:,.2f}"
+                        )
+
+                        col3.metric(
+                            "Best Model MAPE",
+                            f"{best_model['MAPE']:.2f}%"
+                        )
+
+                        st.markdown("#### Model MAPE Comparison")
+
+                        comparison_fig = px.bar(
+                            comparison_data,
+                            x="Model",
+                            y="MAPE",
+                            color="Model",
+                            text="MAPE",
+                            title="Forecasting Model Performance Comparison"
+                        )
+
+                        comparison_fig.update_layout(
+                            xaxis_title="Forecasting Method",
+                            yaxis_title="MAPE (%)"
+                        )
+
+                        comparison_fig = style_chart(
+                            comparison_fig
+                        )
+
+                        st.plotly_chart(
+                            comparison_fig,
+                            width="stretch"
+                        )
+
+                        st.markdown("#### Detailed Advanced Model Metrics")
+
+                        display_metrics = comparison_data.copy()
+
+                        display_metrics.columns = [
+                            "Forecasting Model",
+                            "MAE (R$)",
+                            "RMSE (R$)",
+                            "MAPE (%)"
+                        ]
+
+                        st.dataframe(
+                            display_metrics.round(2),
+                            hide_index=True,
+                            width="stretch"
+                        )
+
+                        st.caption(
+                            "Evaluation uses a six-month historical holdout "
+                            "period from March 2018 to August 2018. "
+                            "Results do not guarantee future accuracy."
+                        )
+
+            except FileNotFoundError:
+                st.warning(
+                    "Advanced comparison file not found. "
+                    "Run scripts/evaluate_holt_winters.py first."
+                )
+
+            except Exception as comparison_error:
+                st.error(
+                    f"Unable to load advanced model comparison: "
+                    f"{comparison_error}"
+                )
+
     except FileNotFoundError:
         st.error(
             "Monthly sales dataset not found. "
