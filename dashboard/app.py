@@ -1459,6 +1459,34 @@ elif page == "Sales Forecasting":
                                     )
 
                                     st.markdown(
+                                        "#### Dynamic Best Model Selection"
+                                    )
+
+                                    selection_metric = st.selectbox(
+                                        "Select Evaluation Metric",
+                                        ["MAE", "RMSE"],
+                                        key="best_model_metric"
+                                    )
+
+                                    best_model_row = cv_summary.loc[
+                                        cv_summary[selection_metric].idxmin()
+                                    ]
+
+                                    best_model_name = best_model_row["Model"]
+                                    best_model_error = best_model_row[
+                                        selection_metric
+                                    ]
+
+                                    st.success(
+                                        f"Recommended Model: {best_model_name}"
+                                    )
+
+                                    st.metric(
+                                        f"Best Cross-Validation {selection_metric}",
+                                        f"R$ {best_model_error:,.2f}"
+                                    )
+
+                                    st.markdown(
                                         "#### Month-wise Actual vs Predicted Revenue"
                                     )
 
