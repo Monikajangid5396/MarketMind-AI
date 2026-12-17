@@ -45,6 +45,126 @@ if len(y) < 12:
 if not np.isfinite(y).all():
     raise ValueError("Revenue contains invalid values.")
 
+# -------------------------------------------------
+# EXPANDING-WINDOW TIME SERIES CROSS-VALIDATION
+# -------------------------------------------------
+
+cv_results = []
+
+initial_train_size = 12
+
+for validation_index in range(
+    initial_train_size,
+    len(y)
+):
+
+    cv_train = y[:validation_index]
+    actual = y[validation_index]
+
+    # Holt Linear Trend
+    cv_holt = ExponentialSmoothing(
+        cv_train,
+        trend="add",
+        seasonal=None,
+        initialization_method="estimated"
+    ).fit(optimized=True)
+
+    holt_pred = max(
+        0,
+        float(cv_holt.forecast(1)[0])
+    )
+
+    # Holt Damped Trend
+    cv_damped = ExponentialSmoothing(
+        cv_train,
+        trend="add",
+        damped_trend=True,
+        seasonal=None,
+        initialization_method="estimated"
+    ).fit(optimized=True)
+
+    damped_pred = max(
+        0,
+        float(cv_damped.forecast(1)[0])
+    )
+
+    # Linear Regression
+    cv_X = np.arange(
+        len(cv_train)
+    ).reshape(-1, 1)
+
+    cv_linear = LinearRegression()
+    cv_linear.fit(cv_X, cv_train)
+
+    linear_pred = max(
+        0,
+        float(
+            cv_linear.predict(
+                [[len(cv_train)]]
+            )[0]
+        )
+    )
+
+    # Recursive Moving Average
+    moving_pred = max(
+        0,
+        float(np.mean(cv_train[-3:]))
+    )
+
+    # Naive Baseline
+    baseline_pred = float(cv_train[-1])
+
+    predictions = {
+        "Holt Linear Trend": holt_pred,
+        "Holt Damped Trend": damped_pred,
+        "Linear Regression": linear_pred,
+        "Moving Average": moving_pred,
+        "Naive Baseline": baseline_pred
+    }
+
+    for model_name, prediction in predictions.items():
+
+        cv_results.append({
+            "Validation Month": df["month"].iloc[
+                validation_index
+            ],
+            "Training Months": len(cv_train),
+            "Model": model_name,
+            "Actual Revenue": actual,
+            "Predicted Revenue": prediction,
+            "Absolute Error": abs(
+                actual - prediction
+            )
+        })
+
+cv_df = pd.DataFrame(cv_results)
+
+CV_PATH = (
+    PROJECT_ROOT / "data" / "processed"
+    / "forecast_cross_validation.csv"
+)
+
+cv_df.to_csv(CV_PATH, index=False)
+
+cv_summary = (
+    cv_df.groupby("Model")
+    .agg(
+        MAE=("Absolute Error", "mean"),
+        RMSE=(
+            "Absolute Error",
+            lambda x: np.sqrt(np.mean(x ** 2))
+        ),
+        Validation_Folds=("Validation Month", "nunique")
+    )
+    .reset_index()
+    .sort_values("MAE")
+)
+
+print("\nEXPANDING-WINDOW CROSS-VALIDATION")
+print(cv_summary.to_string(index=False))
+
+print("\nCross-validation results saved:", CV_PATH)
+
 # Last 6 months for testing
 split_index = len(y) - 6
 

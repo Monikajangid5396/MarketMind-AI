@@ -3,6 +3,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import pandas as pd
+import numpy as np
 import plotly.express as px
 from sqlalchemy import text
 import streamlit as st
@@ -1303,6 +1304,217 @@ elif page == "Sales Forecasting":
                             hide_index=True,
                             width="stretch"
                         )
+
+                        # ---------------------------------------------
+                        # TIME SERIES CROSS-VALIDATION DASHBOARD
+                        # ---------------------------------------------
+
+                        st.divider()
+                        st.markdown(
+                            "### Time Series Cross-Validation"
+                        )
+
+                        st.caption(
+                            "Expanding-window evaluation across "
+                            "12 monthly validation folds."
+                        )
+
+                        cv_path = (
+                            Path(__file__).resolve().parent.parent
+                            / "data"
+                            / "processed"
+                            / "forecast_cross_validation.csv"
+                        )
+
+                        try:
+                            cv_data = pd.read_csv(
+                                cv_path,
+                                parse_dates=["Validation Month"]
+                            )
+
+                            required_cv_columns = [
+                                "Validation Month",
+                                "Training Months",
+                                "Model",
+                                "Actual Revenue",
+                                "Predicted Revenue",
+                                "Absolute Error"
+                            ]
+
+                            if not all(
+                                col in cv_data.columns
+                                for col in required_cv_columns
+                            ):
+                                st.error(
+                                    "Cross-validation file has an "
+                                    "invalid structure."
+                                )
+
+                            elif cv_data.empty:
+                                st.warning(
+                                    "No cross-validation results available."
+                                )
+
+                            else:
+                                cv_data = cv_data.dropna(
+                                    subset=required_cv_columns
+                                )
+
+                                if cv_data.empty:
+                                    st.warning(
+                                        "No valid cross-validation records."
+                                    )
+                                else:
+                                    cv_summary = (
+                                        cv_data.groupby("Model")
+                                        .agg(
+                                            MAE=("Absolute Error", "mean"),
+                                            RMSE=(
+                                                "Absolute Error",
+                                                lambda x: np.sqrt(
+                                                    np.mean(x ** 2)
+                                                )
+                                            ),
+                                            Validation_Folds=(
+                                                "Validation Month",
+                                                "nunique"
+                                            )
+                                        )
+                                        .reset_index()
+                                        .sort_values("MAE")
+                                    )
+
+                                    st.markdown(
+                                        "#### Cross-Validation "
+                                        "Model Comparison"
+                                    )
+
+                                    cv_col1, cv_col2 = st.columns(2)
+
+                                    with cv_col1:
+                                        st.markdown("**MAE Comparison**")
+
+                                        cv_mae_fig = px.bar(
+                                            cv_summary.sort_values("MAE"),
+                                            x="MAE",
+                                            y="Model",
+                                            orientation="h",
+                                            labels={
+                                                "MAE": "MAE (R$)",
+                                                "Model": "Forecasting Model"
+                                            }
+                                        )
+
+                                        cv_mae_fig = style_chart(
+                                            cv_mae_fig
+                                        )
+
+                                        st.plotly_chart(
+                                            cv_mae_fig,
+                                            width="stretch",
+                                            key="cv_mae_chart"
+                                        )
+
+                                    with cv_col2:
+                                        st.markdown("**RMSE Comparison**")
+
+                                        cv_rmse_fig = px.bar(
+                                            cv_summary.sort_values("RMSE"),
+                                            x="RMSE",
+                                            y="Model",
+                                            orientation="h",
+                                            labels={
+                                                "RMSE": "RMSE (R$)",
+                                                "Model": "Forecasting Model"
+                                            }
+                                        )
+
+                                        cv_rmse_fig = style_chart(
+                                            cv_rmse_fig
+                                        )
+
+                                        st.plotly_chart(
+                                            cv_rmse_fig,
+                                            width="stretch",
+                                            key="cv_rmse_chart"
+                                        )
+
+                                    st.markdown(
+                                        "#### Cross-Validation Metrics"
+                                    )
+
+                                    cv_display = cv_summary.copy()
+
+                                    cv_display.columns = [
+                                        "Forecasting Model",
+                                        "MAE (R$)",
+                                        "RMSE (R$)",
+                                        "Validation Folds"
+                                    ]
+
+                                    st.dataframe(
+                                        cv_display.round(2),
+                                        hide_index=True,
+                                        width="stretch"
+                                    )
+
+                                    st.markdown(
+                                        "#### Month-wise Actual vs Predicted Revenue"
+                                    )
+
+                                    selected_cv_model = st.selectbox(
+                                        "Select Forecasting Model",
+                                        cv_data["Model"].unique(),
+                                        key="cv_model_selector"
+                                    )
+
+                                    selected_cv_data = cv_data[
+                                        cv_data["Model"] == selected_cv_model
+                                    ]
+
+                                    cv_month_fig = px.line(
+                                        selected_cv_data,
+                                        x="Validation Month",
+                                        y=[
+                                            "Actual Revenue",
+                                            "Predicted Revenue"
+                                        ],
+                                        markers=True,
+                                        labels={
+                                            "value": "Revenue (R$)",
+                                            "Validation Month": "Month",
+                                            "variable": "Revenue Type"
+                                        }
+                                    )
+
+                                    cv_month_fig = style_chart(
+                                        cv_month_fig
+                                    )
+
+                                    st.plotly_chart(
+                                        cv_month_fig,
+                                        width="stretch",
+                                        key="cv_monthly_chart"
+                                    )
+
+                                    st.caption(
+                                        "Uses 12 expanding-window "
+                                        "one-month-ahead validation folds. "
+                                        "Results are exploratory due to "
+                                        "the limited 24-month dataset."
+                                    )
+
+                        except FileNotFoundError:
+                            st.warning(
+                                "Cross-validation file not found. "
+                                "Run scripts/evaluate_holt_winters.py first."
+                            )
+
+                        except Exception as cv_error:
+                            st.error(
+                                "Unable to load cross-validation results: "
+                                f"{cv_error}"
+                            )
 
                         
 
