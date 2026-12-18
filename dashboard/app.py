@@ -2,13 +2,21 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+import sys
 import pandas as pd
 import numpy as np
 import plotly.express as px
 from sqlalchemy import text
 import streamlit as st
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from db import engine, get_data, test_connection
+from src.security.auth import AuthManager
+from src.security.pii import mask_dataframe_pii, sanitize_error_message
+from src.security.rbac import Role
 
 
 # =====================================================
@@ -274,7 +282,8 @@ hr {
     overflow: hidden;
 }
 
-.stButton button {
+.stButton button,
+.stDownloadButton button {
     background: linear-gradient(100deg,#2563EB,#06B6D4);
     color: white;
     border: none;
@@ -283,9 +292,33 @@ hr {
     transition: all 0.3s ease;
 }
 
-.stButton button:hover {
+.stButton button:hover,
+.stDownloadButton button:hover {
     box-shadow: 0 0 22px rgba(56,217,245,0.28);
     transform: translateY(-2px);
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+    background: rgba(16,27,46,0.72);
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    border-radius: 8px;
+    color: #9EB2CB;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 8px 16px;
+}
+
+.stTabs [aria-selected="true"] {
+    background: linear-gradient(100deg, rgba(37,99,235,0.35), rgba(56,217,245,0.22)) !important;
+    color: #F8FAFC !important;
+    border: 1px solid rgba(56,217,245,0.45);
 }
 
 @media (max-width: 768px) {
@@ -345,6 +378,77 @@ def style_chart(fig, height=360):
         legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=10)),
     )
     return fig
+
+
+# =====================================================
+# AUTHENTICATION & SESSION GATE (ARGON2ID + RBAC)
+# =====================================================
+
+auth_manager = AuthManager(
+    session_ttl_minutes=int(os.getenv("SESSION_TTL_MINUTES", "60"))
+)
+auth_manager.bootstrap_from_env()
+
+active_session = None
+if "auth_token" in st.session_state:
+    active_session = auth_manager.validate_session(st.session_state["auth_token"])
+    if active_session is None:
+        st.session_state.pop("auth_token", None)
+        st.warning("Your session expired. Please sign in again.")
+
+if active_session is None:
+    st.markdown(
+        """
+        <div style="max-width:520px;margin:2rem auto 1rem auto;text-align:center;">
+            <div class="eyebrow">ENTERPRISE ANALYTICS SECURITY</div>
+            <div class="hero-title">MarketMind AI</div>
+            <div class="hero-subtitle">
+                Merchant Intelligence, Operational Risk, Anomaly Detection & GenAI Platform
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    _, auth_col, _ = st.columns([1, 1.3, 1])
+    with auth_col:
+        if not auth_manager.has_any_users():
+            st.info(
+                "First-time setup: create the initial **Admin** account. "
+                "Passwords are hashed locally using **Argon2id**."
+            )
+            with st.form("first_time_admin_setup"):
+                setup_user = st.text_input("Admin Username", value="admin")
+                setup_pw = st.text_input("Admin Password (min 8 chars)", type="password")
+                setup_pw2 = st.text_input("Confirm Password", type="password")
+                if st.form_submit_button("Initialize Admin Account"):
+                    if setup_pw != setup_pw2:
+                        st.error("Passwords do not match.")
+                    else:
+                        try:
+                            auth_manager.create_user(setup_user, setup_pw, Role.ADMIN)
+                            sess = auth_manager.authenticate(setup_user, setup_pw)
+                            st.session_state["auth_token"] = sess.token
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(sanitize_error_message(exc, "Setup"))
+        else:
+            with st.form("login_form"):
+                st.markdown("#### Sign In")
+                login_user = st.text_input("Username")
+                login_pw = st.text_input("Password", type="password")
+                if st.form_submit_button("Sign In"):
+                    try:
+                        sess = auth_manager.authenticate(login_user, login_pw)
+                        st.session_state["auth_token"] = sess.token
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(str(exc))
+
+    st.stop()
+
+current_user = active_session.username
+current_role = active_session.role.value
 
 
 # =====================================================
@@ -425,10 +529,33 @@ with st.sidebar:
             "Customer Insights",
             "Product Performance",
             "Delivery Performance",
+            "Merchant Intelligence",
+            "Merchant Risk Monitoring",
+            "Anomaly Investigation",
+            "Operational Performance",
+            "Merchant Recommendations",
+            "AI Business Assistant",
+            "Data Governance & Quality",
         ],
         label_visibility="collapsed",
         key="main_navigation",
     )
+
+    st.divider()
+
+    st.markdown(
+        f"""
+        <div style="font-size:11px;color:#C4D3E7;margin-bottom:8px;">
+            Signed in as <strong>{current_user}</strong><br>
+            Role: <span style="color:#38D9F5;font-weight:700;">{current_role}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("Sign Out", key="sidebar_logout_btn"):
+        auth_manager.logout(st.session_state.get("auth_token", ""))
+        st.session_state.pop("auth_token", None)
+        st.rerun()
 
     st.divider()
 
@@ -742,1056 +869,22 @@ elif page == "Sales Analytics":
 
 
 elif page == "Sales Forecasting":
-    st.markdown("## Sales Forecasting")
-    st.caption(
-        "Monthly revenue forecasting using a configurable moving average."
-    )
+    from dashboard.views.sales_forecasting import render_sales_forecasting_page
 
-    data_path = (
-        Path(__file__).resolve().parent.parent
-        / "data"
-        / "processed"
-        / "monthly_sales.csv"
-    )
+    render_sales_forecasting_page(style_chart)
 
-    try:
-        forecast_data = pd.read_csv(
-            data_path,
-            parse_dates=["month"]
-        )
 
-        forecast_data = (
-            forecast_data
-            .sort_values("month")
-            .reset_index(drop=True)
-        )
-
-        forecast_data["monthly_revenue"] = pd.to_numeric(
-            forecast_data["monthly_revenue"],
-            errors="coerce"
-        )
-
-        forecast_data = forecast_data.dropna(
-            subset=["month", "monthly_revenue"]
-        )
-
-        if len(forecast_data) < 3:
-            st.warning(
-                "At least 3 months of historical data are required."
-            )
-
-        else:
-            st.markdown("### Forecast Configuration")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                forecast_horizon = st.selectbox(
-                    "Forecast Horizon",
-                    options=[3, 6, 12],
-                    index=0,
-                    format_func=lambda x: f"{x} Months"
-                )
-
-            with col2:
-                window_size = st.selectbox(
-                    "Moving Average Window",
-                    options=[3, 4, 6, 12],
-                    index=0,
-                    format_func=lambda x: f"{x} Months"
-                )
-
-            history = forecast_data[
-                "monthly_revenue"
-            ].astype(float).tolist()
-
-            last_month = forecast_data["month"].max()
-
-            forecast_rows = []
-
-            for step in range(1, forecast_horizon + 1):
-
-                recent_values = history[-window_size:]
-
-                prediction = max(
-                    0,
-                    sum(recent_values) / len(recent_values)
-                )
-
-                next_month = last_month + pd.DateOffset(
-                    months=step
-                )
-
-                forecast_rows.append({
-                    "month": next_month,
-                    "forecast_revenue": prediction
-                })
-
-                history.append(prediction)
-
-            forecast_df = pd.DataFrame(forecast_rows)
-
-            latest_revenue = forecast_data[
-                "monthly_revenue"
-            ].iloc[-1]
-
-            next_forecast = forecast_df[
-                "forecast_revenue"
-            ].iloc[0]
-
-            average_forecast = forecast_df[
-                "forecast_revenue"
-            ].mean()
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric(
-                "Latest Historical Revenue",
-                f"R${latest_revenue:,.0f}"
-            )
-
-            col2.metric(
-                "Next Month Forecast",
-                f"R${next_forecast:,.0f}"
-            )
-
-            col3.metric(
-                f"Average {forecast_horizon}-Month Forecast",
-                f"R${average_forecast:,.0f}"
-            )
-
-            st.markdown("### Historical Revenue vs Forecast")
-
-            actual_plot = forecast_data[
-                ["month", "monthly_revenue"]
-            ].rename(
-                columns={"monthly_revenue": "revenue"}
-            )
-
-            actual_plot["series"] = "Historical Revenue"
-
-            future_plot = forecast_df[
-                ["month", "forecast_revenue"]
-            ].rename(
-                columns={"forecast_revenue": "revenue"}
-            )
-
-            future_plot["series"] = "Forecast Revenue"
-
-            plot_df = pd.concat(
-                [actual_plot, future_plot],
-                ignore_index=True
-            )
-
-            fig = px.line(
-                plot_df,
-                x="month",
-                y="revenue",
-                color="series",
-                markers=True,
-                title="Interactive Monthly Sales Revenue Forecast"
-            )
-
-            fig.update_layout(
-                xaxis_title="Month",
-                yaxis_title="Revenue (R$)",
-                hovermode="x unified"
-            )
-
-            fig = style_chart(fig)
-
-            st.plotly_chart(
-                fig,
-                width="stretch"
-            )
-
-            st.markdown("### Forecast Details")
-
-            display_forecast = forecast_df.copy()
-
-            display_forecast["month"] = (
-                display_forecast["month"].dt.strftime("%B %Y")
-            )
-
-            display_forecast["forecast_revenue"] = (
-                display_forecast["forecast_revenue"].map(
-                    lambda value: f"R${value:,.2f}"
-                )
-            )
-
-            display_forecast.columns = [
-                "Forecast Month",
-                "Predicted Revenue"
-            ]
-
-            st.dataframe(
-                display_forecast,
-                hide_index=True,
-                width="stretch"
-            )
-
-            csv_data = forecast_df.to_csv(
-                index=False
-            ).encode("utf-8")
-
-            st.download_button(
-                label="Download Forecast CSV",
-                data=csv_data,
-                file_name="marketmind_sales_forecast.csv",
-                mime="text/csv"
-            )
-
-            st.info(
-                f"Method: Recursive {window_size}-month moving average. "
-                "Each forecast uses the previous actual or predicted months."
-            )
-
-            historical_end = forecast_data["month"].max().strftime(
-                "%B %Y"
-            )
-
-            st.warning(
-                f"Dataset limitation: Historical data ends in {historical_end}. "
-                "These are historical demonstration forecasts, not "
-                "real-time business predictions."
-            )
-            
-            # ---------------------------------------------
-            # MODEL PERFORMANCE EVALUATION
-            # ---------------------------------------------
-
-            st.divider()
-            st.markdown("### Model Performance Evaluation")
-
-            evaluation_path = (
-                Path(__file__).resolve().parent.parent
-                / "data"
-                / "processed"
-                / "moving_average_evaluation.csv"
-            )
-
-            try:
-                evaluation_data = pd.read_csv(
-                    evaluation_path,
-                    parse_dates=["month"]
-                )
-
-                required_columns = [
-                    "month",
-                    "actual_revenue",
-                    "moving_average",
-                    "baseline"
-                ]
-
-                if not all(
-                    column in evaluation_data.columns
-                    for column in required_columns
-                ):
-                    st.error(
-                        "Model evaluation CSV has an invalid structure."
-                    )
-
-                else:
-                    evaluation_data = evaluation_data.dropna(
-                        subset=required_columns
-                    )
-
-                    if evaluation_data.empty:
-                        st.warning(
-                            "No valid model evaluation records available."
-                        )
-
-                    else:
-                        actual = evaluation_data[
-                            "actual_revenue"
-                        ].astype(float)
-
-                        moving_predictions = evaluation_data[
-                            "moving_average"
-                        ].astype(float)
-
-                        baseline_predictions = evaluation_data[
-                            "baseline"
-                        ].astype(float)
-
-                        def calculate_metrics(actual, predicted):
-                            errors = actual - predicted
-
-                            mae = errors.abs().mean()
-
-                            rmse = (
-                                (errors ** 2).mean()
-                            ) ** 0.5
-
-                            non_zero = actual != 0
-
-                            mape = (
-                                (
-                                    errors[non_zero].abs()
-                                    / actual[non_zero].abs()
-                                ).mean() * 100
-                                if non_zero.any()
-                                else float("nan")
-                            )
-
-                            return mae, rmse, mape
-
-                        moving_metrics = calculate_metrics(
-                            actual,
-                            moving_predictions
-                        )
-
-                        baseline_metrics = calculate_metrics(
-                            actual,
-                            baseline_predictions
-                        )
-
-                        metrics_df = pd.DataFrame({
-                            "Model": [
-                                "Moving Average",
-                                "Naive Baseline"
-                            ],
-                            "MAE (R$)": [
-                                moving_metrics[0],
-                                baseline_metrics[0]
-                            ],
-                            "RMSE (R$)": [
-                                moving_metrics[1],
-                                baseline_metrics[1]
-                            ],
-                            "MAPE (%)": [
-                                moving_metrics[2],
-                                baseline_metrics[2]
-                            ]
-                        })
-
-                        best_model = metrics_df.loc[
-                            metrics_df["MAPE (%)"].idxmin()
-                        ]
-
-                        st.success(
-                            f"Best Performing Model: {best_model['Model']} "
-                            f"with MAPE of {best_model['MAPE (%)']:.2f}%"
-                        )
-
-                        st.caption(
-                            f"Evaluation period: "
-                            f"{evaluation_data['month'].min():%B %Y} "
-                            f"to {evaluation_data['month'].max():%B %Y} "
-                            f"({len(evaluation_data)} test months)"
-                        )
-
-                        st.markdown("#### Moving Average Performance")
-
-                        col1, col2, col3 = st.columns(3)
-
-                        col1.metric(
-                            "MAE",
-                            f"R${moving_metrics[0]:,.2f}"
-                        )
-
-                        col2.metric(
-                            "RMSE",
-                            f"R${moving_metrics[1]:,.2f}"
-                        )
-
-                        col3.metric(
-                            "MAPE",
-                            f"{moving_metrics[2]:.2f}%"
-                        )
-
-                        st.markdown("#### Model Error Comparison")
-
-                        comparison_fig = px.bar(
-                            metrics_df,
-                            x="Model",
-                            y="MAPE (%)",
-                            color="Model",
-                            text="MAPE (%)",
-                            title="MAPE Comparison: Moving Average vs Naive Baseline"
-                        )
-
-                        comparison_fig.update_layout(
-                            xaxis_title="Forecasting Model",
-                            yaxis_title="MAPE (%)"
-                        )
-
-                        comparison_fig = style_chart(
-                            comparison_fig
-                        )
-
-                        st.plotly_chart(
-                            comparison_fig,
-                            width="stretch"
-                        )
-
-                        st.markdown("#### Actual vs Predicted Revenue")
-
-                        prediction_plot = evaluation_data.melt(
-                            id_vars=["month"],
-                            value_vars=[
-                                "actual_revenue",
-                                "moving_average",
-                                "baseline"
-                            ],
-                            var_name="series",
-                            value_name="revenue"
-                        )
-
-                        prediction_plot["series"] = (
-                            prediction_plot["series"].map({
-                                "actual_revenue": "Actual Revenue",
-                                "moving_average": "Moving Average",
-                                "baseline": "Naive Baseline"
-                            })
-                        )
-
-                        prediction_fig = px.line(
-                            prediction_plot,
-                            x="month",
-                            y="revenue",
-                            color="series",
-                            markers=True,
-                            title="Actual Revenue vs Model Predictions"
-                        )
-
-                        prediction_fig.update_layout(
-                            xaxis_title="Month",
-                            yaxis_title="Revenue (R$)",
-                            hovermode="x unified"
-                        )
-
-                        prediction_fig = style_chart(
-                            prediction_fig
-                        )
-
-                        st.plotly_chart(
-                            prediction_fig,
-                            width="stretch"
-                        )
-
-                        st.markdown("#### Detailed Model Metrics")
-
-                        st.dataframe(
-                            metrics_df.round(2),
-                            hide_index=True,
-                            width="stretch"
-                        )
-
-            except FileNotFoundError:
-                st.warning(
-                    "Model evaluation file not found. "
-                    "Run scripts/evaluate_moving_average.py first."
-                )
-
-            except Exception as evaluation_error:
-                st.error(
-                    f"Unable to load model evaluation: {evaluation_error}"
-                )
-
-            # ---------------------------------------------
-            # ADVANCED FORECASTING MODEL COMPARISON
-            # ---------------------------------------------
-
-            st.divider()
-            st.markdown("### Advanced Forecasting Model Comparison")
-
-            comparison_path = (
-                Path(__file__).resolve().parent.parent
-                / "data"
-                / "processed"
-                / "forecast_model_comparison.csv"
-            )
-
-            try:
-                comparison_data = pd.read_csv(comparison_path)
-
-                required_columns = [
-                    "Model",
-                    "MAE",
-                    "RMSE",
-                    "MAPE"
-                ]
-
-                if not all(
-                    col in comparison_data.columns
-                    for col in required_columns
-                ):
-                    st.error(
-                        "Advanced model comparison file has an invalid structure."
-                    )
-
-                elif comparison_data.empty:
-                    st.warning(
-                        "No advanced forecasting results available."
-                    )
-
-                else:
-                    comparison_data = comparison_data.dropna(
-                        subset=required_columns
-                    )
-
-                    if comparison_data.empty:
-                        st.warning(
-                            "No valid model comparison records available."
-                        )
-
-                    else:
-                        best_model = comparison_data.loc[
-                            comparison_data["MAPE"].idxmin()
-                        ]
-
-                        st.success(
-                            f"Best Model: {best_model['Model']} "
-                            f"| MAPE: {best_model['MAPE']:.2f}%"
-                        )
-
-                        col1, col2, col3 = st.columns(3)
-
-                        col1.metric(
-                            "Best Model MAE",
-                            f"R${best_model['MAE']:,.2f}"
-                        )
-
-                        col2.metric(
-                            "Best Model RMSE",
-                            f"R${best_model['RMSE']:,.2f}"
-                        )
-
-                        col3.metric(
-                            "Best Model MAPE",
-                            f"{best_model['MAPE']:.2f}%"
-                        )
-
-                        st.markdown("#### Model MAPE Comparison")
-
-                        comparison_fig = px.bar(
-                            comparison_data,
-                            x="Model",
-                            y="MAPE",
-                            color="Model",
-                            text="MAPE",
-                            title="Forecasting Model Performance Comparison"
-                        )
-
-                        comparison_fig.update_layout(
-                            xaxis_title="Forecasting Method",
-                            yaxis_title="MAPE (%)"
-                        )
-
-                        comparison_fig = style_chart(
-                            comparison_fig
-                        )
-
-                        st.plotly_chart(
-                            comparison_fig,
-                            width="stretch"
-                        )
-
-                        st.markdown("#### Detailed Advanced Model Metrics")
-
-                        display_metrics = comparison_data.copy()
-
-                        display_metrics.columns = [
-                            "Forecasting Model",
-                            "MAE (R$)",
-                            "RMSE (R$)",
-                            "MAPE (%)"
-                        ]
-
-                        st.dataframe(
-                            display_metrics.round(2),
-                            hide_index=True,
-                            width="stretch"
-                        )
-
-                        # ---------------------------------------------
-                        # TIME SERIES CROSS-VALIDATION DASHBOARD
-                        # ---------------------------------------------
-
-                        st.divider()
-                        st.markdown(
-                            "### Time Series Cross-Validation"
-                        )
-
-                        st.caption(
-                            "Expanding-window evaluation across "
-                            "12 monthly validation folds."
-                        )
-
-                        cv_path = (
-                            Path(__file__).resolve().parent.parent
-                            / "data"
-                            / "processed"
-                            / "forecast_cross_validation.csv"
-                        )
-
-                        try:
-                            cv_data = pd.read_csv(
-                                cv_path,
-                                parse_dates=["Validation Month"]
-                            )
-
-                            required_cv_columns = [
-                                "Validation Month",
-                                "Training Months",
-                                "Model",
-                                "Actual Revenue",
-                                "Predicted Revenue",
-                                "Absolute Error"
-                            ]
-
-                            if not all(
-                                col in cv_data.columns
-                                for col in required_cv_columns
-                            ):
-                                st.error(
-                                    "Cross-validation file has an "
-                                    "invalid structure."
-                                )
-
-                            elif cv_data.empty:
-                                st.warning(
-                                    "No cross-validation results available."
-                                )
-
-                            else:
-                                cv_data = cv_data.dropna(
-                                    subset=required_cv_columns
-                                )
-
-                                if cv_data.empty:
-                                    st.warning(
-                                        "No valid cross-validation records."
-                                    )
-                                else:
-                                    cv_summary = (
-                                        cv_data.groupby("Model")
-                                        .agg(
-                                            MAE=("Absolute Error", "mean"),
-                                            RMSE=(
-                                                "Absolute Error",
-                                                lambda x: np.sqrt(
-                                                    np.mean(x ** 2)
-                                                )
-                                            ),
-                                            Validation_Folds=(
-                                                "Validation Month",
-                                                "nunique"
-                                            )
-                                        )
-                                        .reset_index()
-                                        .sort_values("MAE")
-                                    )
-
-                                    st.markdown(
-                                        "#### Cross-Validation "
-                                        "Model Comparison"
-                                    )
-
-                                    cv_col1, cv_col2 = st.columns(2)
-
-                                    with cv_col1:
-                                        st.markdown("**MAE Comparison**")
-
-                                        cv_mae_fig = px.bar(
-                                            cv_summary.sort_values("MAE"),
-                                            x="MAE",
-                                            y="Model",
-                                            orientation="h",
-                                            labels={
-                                                "MAE": "MAE (R$)",
-                                                "Model": "Forecasting Model"
-                                            }
-                                        )
-
-                                        cv_mae_fig = style_chart(
-                                            cv_mae_fig
-                                        )
-
-                                        st.plotly_chart(
-                                            cv_mae_fig,
-                                            width="stretch",
-                                            key="cv_mae_chart"
-                                        )
-
-                                    with cv_col2:
-                                        st.markdown("**RMSE Comparison**")
-
-                                        cv_rmse_fig = px.bar(
-                                            cv_summary.sort_values("RMSE"),
-                                            x="RMSE",
-                                            y="Model",
-                                            orientation="h",
-                                            labels={
-                                                "RMSE": "RMSE (R$)",
-                                                "Model": "Forecasting Model"
-                                            }
-                                        )
-
-                                        cv_rmse_fig = style_chart(
-                                            cv_rmse_fig
-                                        )
-
-                                        st.plotly_chart(
-                                            cv_rmse_fig,
-                                            width="stretch",
-                                            key="cv_rmse_chart"
-                                        )
-
-                                    st.markdown(
-                                        "#### Cross-Validation Metrics"
-                                    )
-
-                                    cv_display = cv_summary.copy()
-
-                                    cv_display.columns = [
-                                        "Forecasting Model",
-                                        "MAE (R$)",
-                                        "RMSE (R$)",
-                                        "Validation Folds"
-                                    ]
-
-                                    st.dataframe(
-                                        cv_display.round(2),
-                                        hide_index=True,
-                                        width="stretch"
-                                    )
-
-                                    st.markdown(
-                                        "#### Dynamic Best Model Selection"
-                                    )
-
-                                    selection_metric = st.selectbox(
-                                        "Select Evaluation Metric",
-                                        ["MAE", "RMSE"],
-                                        key="best_model_metric"
-                                    )
-
-                                    best_model_row = cv_summary.loc[
-                                        cv_summary[selection_metric].idxmin()
-                                    ]
-
-                                    best_model_name = best_model_row["Model"]
-                                    best_model_error = best_model_row[
-                                        selection_metric
-                                    ]
-
-                                    st.success(
-                                        f"Recommended Model: {best_model_name}"
-                                    )
-
-                                    st.metric(
-                                        f"Best Cross-Validation {selection_metric}",
-                                        f"R$ {best_model_error:,.2f}"
-                                    )
-
-                                    st.markdown(
-                                        "#### Month-wise Actual vs Predicted Revenue"
-                                    )
-
-                                    selected_cv_model = st.selectbox(
-                                        "Select Forecasting Model",
-                                        cv_data["Model"].unique(),
-                                        key="cv_model_selector"
-                                    )
-
-                                    selected_cv_data = cv_data[
-                                        cv_data["Model"] == selected_cv_model
-                                    ]
-
-                                    cv_month_fig = px.line(
-                                        selected_cv_data,
-                                        x="Validation Month",
-                                        y=[
-                                            "Actual Revenue",
-                                            "Predicted Revenue"
-                                        ],
-                                        markers=True,
-                                        labels={
-                                            "value": "Revenue (R$)",
-                                            "Validation Month": "Month",
-                                            "variable": "Revenue Type"
-                                        }
-                                    )
-
-                                    cv_month_fig = style_chart(
-                                        cv_month_fig
-                                    )
-
-                                    st.plotly_chart(
-                                        cv_month_fig,
-                                        width="stretch",
-                                        key="cv_monthly_chart"
-                                    )
-
-                                    st.caption(
-                                        "Uses 12 expanding-window "
-                                        "one-month-ahead validation folds. "
-                                        "Results are exploratory due to "
-                                        "the limited 24-month dataset."
-                                    )
-
-                        except FileNotFoundError:
-                            st.warning(
-                                "Cross-validation file not found. "
-                                "Run scripts/evaluate_holt_winters.py first."
-                            )
-
-                        except Exception as cv_error:
-                            st.error(
-                                "Unable to load cross-validation results: "
-                                f"{cv_error}"
-                            )
-
-                        
-
-                        # ---------------------------------------------
-                        # RESIDUAL ANALYSIS DASHBOARD
-                        # ---------------------------------------------
-
-                        st.divider()
-                        st.markdown("### Forecast Residual Analysis")
-
-                        residual_path = (
-                            Path(__file__).resolve().parent.parent
-                            / "data"
-                            / "processed"
-                            / "forecast_residual_analysis.csv"
-                        )
-
-                        residual_metrics_path = (
-                            Path(__file__).resolve().parent.parent
-                            / "data"
-                            / "processed"
-                            / "residual_summary_metrics.csv"
-                        )
-
-                        try:
-                            residual_data = pd.read_csv(
-                                residual_path,
-                                parse_dates=["month"]
-                            )
-
-                            residual_metrics = pd.read_csv(
-                                residual_metrics_path
-                            )
-                            acf_path = (
-                               Path(__file__).resolve().parent.parent
-                               / "data"
-                               / "processed"
-                               / "forecast_acf_analysis.csv"
-                            )
-
-                            acf_data = pd.read_csv(acf_path)
-
-                            # ACTUAL VS PREDICTED
-                            st.markdown(
-                                "#### Actual vs Predicted Revenue"
-                            )
-
-                            prediction_comparison = residual_data[
-                                [
-                                    "month",
-                                    "actual_revenue",
-                                    "moving_average_predicted"
-                                ]
-                            ].melt(
-                                id_vars="month",
-                                var_name="Revenue Type",
-                                value_name="Revenue"
-                            )
-
-                            prediction_comparison["Revenue Type"] = (
-                                prediction_comparison["Revenue Type"].map({
-                                    "actual_revenue": "Actual Revenue",
-                                    "moving_average_predicted":
-                                        "Moving Average Prediction"
-                                })
-                            )
-
-                            prediction_fig = px.line(
-                                prediction_comparison,
-                                x="month",
-                                y="Revenue",
-                                color="Revenue Type",
-                                markers=True,
-                                title="Actual vs Moving Average Predictions"
-                            )
-
-                            prediction_fig.update_layout(
-                                xaxis_title="Month",
-                                yaxis_title="Revenue (R$)"
-                            )
-
-                            prediction_fig = style_chart(
-                                prediction_fig,
-                                400
-                            )
-
-                            st.plotly_chart(
-                                prediction_fig,
-                                width="stretch"
-                            )
-
-                            # RESIDUAL DISTRIBUTION
-                            st.markdown(
-                                "#### Moving Average Residual Distribution"
-                            )
-
-                            residual_fig = px.histogram(
-                                residual_data,
-                                x="moving_average_residual",
-                                nbins=6,
-                                title="Distribution of Forecast Errors"
-                            )
-
-                            residual_fig.update_layout(
-                                xaxis_title="Residual (R$)",
-                                yaxis_title="Frequency"
-                            )
-
-                            residual_fig = style_chart(
-                                residual_fig,
-                                350
-                            )
-
-                            st.plotly_chart(
-                                residual_fig,
-                                width="stretch"
-                            )
-
-                            # MODEL-WISE RESIDUAL COMPARISON
-                            st.markdown(
-                                "#### Model-wise Mean Residual Comparison"
-                            )
-
-                            residual_fig = px.bar(
-                                residual_metrics,
-                                x="Model",
-                                y="Mean Residual",
-                                color="Model",
-                                title="Average Residual by Forecasting Model"
-                            )
-
-                            residual_fig.update_layout(
-                                xaxis_title="Forecasting Model",
-                                yaxis_title="Mean Residual (R$)"
-                            )
-
-                            residual_fig = style_chart(
-                                residual_fig,
-                                400
-                            )
-
-                            st.plotly_chart(
-                                residual_fig,
-                                width="stretch"
-                            )
-
-                            # RESIDUAL SUMMARY TABLE
-                            st.markdown(
-                                "#### Detailed Residual Metrics"
-                            )
-
-                            st.dataframe(
-                                residual_metrics.round(2),
-                                hide_index=True,
-                                width="stretch"
-                            )
-                            
-                            # ---------------------------------------------
-                            # RESIDUAL AUTOCORRELATION ANALYSIS
-                            # ---------------------------------------------
-
-                            st.divider()
-
-                            st.markdown("#### Residual Autocorrelation (ACF)")
-
-                            acf_fig = px.line(
-                                acf_data[acf_data["Lag"] > 0],
-                                x="Lag",
-                                y="Autocorrelation",
-                                color="Model",
-                                markers=True,
-                                title="Residual Autocorrelation by Forecasting Model",
-                                labels={
-                                    "Lag": "Time Lag (Months)",
-                                    "Autocorrelation": "Autocorrelation",
-                                    "Model": "Forecasting Model"
-                                }
-                            )
-
-                            acf_fig.add_hline(
-                                y=0,
-                                line_dash="dash",
-                                line_color="gray"
-                            )
-
-                            acf_fig.update_layout(
-                                height=450,
-                                hovermode="x unified"
-                            )
-
-                            acf_fig = style_chart(acf_fig, 450)
-
-                            st.plotly_chart(
-                                acf_fig,
-                                key="forecast_residual_acf_chart",
-                                width="stretch"
-                            )
-
-                            st.caption(
-                                "Exploratory diagnostic only: ACF is calculated "
-                                "from six monthly test residuals. This sample is "
-                                "too small for reliable statistical conclusions."
-                            )
-
-
-                        except FileNotFoundError:
-                            st.warning(
-                                "Residual analysis files not found. "
-                                "Run scripts/evaluate_holt_winters.py first."
-                            )
-
-                        except Exception as residual_error:
-                            st.error(
-                                f"Unable to load residual analysis: "
-                                f"{residual_error}"
-                            )
-
-                        st.caption(
-                            "Evaluation uses a six-month historical holdout "
-                            "period from March 2018 to August 2018. "
-                            "Results do not guarantee future accuracy."
-                        )
-
-            except FileNotFoundError:
-                st.warning(
-                    "Advanced comparison file not found. "
-                    "Run scripts/evaluate_holt_winters.py first."
-                )
-
-            except Exception as comparison_error:
-                st.error(
-                    f"Unable to load advanced model comparison: "
-                    f"{comparison_error}"
-                )
-
-    except FileNotFoundError:
-        st.error(
-            "Monthly sales dataset not found. "
-            "Run the data preparation script first."
-        )
-
-    except Exception as e:
-        st.error(f"Forecasting module error: {e}")
 
 
 
 # =====================================================
+
 # OTHER MODULES
+
 # =====================================================
+
+
+
 
 
 elif page == "Customer Insights":
@@ -2032,13 +1125,13 @@ elif page == "Customer Insights":
         """)
 
         st.dataframe(
-            customer_details,
+            mask_dataframe_pii(customer_details, ["customer_unique_id"]),
             width="stretch",
             hide_index=True
         )
 
         st.caption(
-            "Showing the top 100 customers ranked by total spending."
+            "Showing the top 100 customers ranked by total spending (customer IDs masked)."
         )
         
         # ---------------------------------------------
@@ -2172,15 +1265,18 @@ elif page == "Customer Insights":
             top_clv_customers = clv_data.head(10)
 
             st.dataframe(
-                top_clv_customers[
-                    [
-                        "customer_unique_id",
-                        "total_orders",
-                        "total_spent",
-                        "average_order_value",
-                        "value_segment"
-                    ]
-                ],
+                mask_dataframe_pii(
+                    top_clv_customers[
+                        [
+                            "customer_unique_id",
+                            "total_orders",
+                            "total_spent",
+                            "average_order_value",
+                            "value_segment"
+                        ]
+                    ],
+                    ["customer_unique_id"],
+                ),
                 width="stretch",
                 hide_index=True
             )
@@ -2389,9 +1485,9 @@ elif page == "Customer Insights":
             "repeat customers using the historical observation window."
         )
 
-        churn_file = "reports/analysis/customer_churn_cohort.csv"
+        churn_file = PROJECT_ROOT / "reports" / "analysis" / "customer_churn_cohort.csv"
 
-        if os.path.exists(churn_file):
+        if churn_file.exists():
             churn_df = pd.read_csv(churn_file)
 
             required_churn_columns = [
@@ -2658,7 +1754,7 @@ elif page == "Customer Insights":
         )
 
         rfm_df = pd.read_csv(
-            "reports/analysis/customer_segmentation.csv"
+            PROJECT_ROOT / "reports" / "analysis" / "customer_segmentation.csv"
         )
 
         required_columns = [
@@ -2788,13 +1884,16 @@ elif page == "Customer Insights":
             ]
 
             st.dataframe(
-                filtered_customers[display_columns].head(100),
+                mask_dataframe_pii(
+                    filtered_customers[display_columns].head(100),
+                    ["customer_unique_id"],
+                ),
                 width="stretch",
                 hide_index=True
             )
 
             st.caption(
-                "Showing up to 100 customers, sorted by monetary value. "
+                "Showing up to 100 customers, sorted by monetary value (customer IDs masked). "
                 "RFM scores are based on the existing segmentation model."
             )
 
@@ -3248,7 +2347,43 @@ elif page == "Delivery Performance":
         )
 
     except Exception as e:
-        st.error(f"Unable to load delivery performance: {e}")
+        st.error(sanitize_error_message(e, "Delivery performance"))
+
+
+elif page == "Merchant Intelligence":
+    from dashboard.views.merchant_intelligence import render_merchant_intelligence_page
+
+    render_merchant_intelligence_page(style_chart, current_role)
+
+elif page == "Merchant Risk Monitoring":
+    from dashboard.views.merchant_risk import render_merchant_risk_page
+
+    render_merchant_risk_page(style_chart, current_role)
+
+elif page == "Anomaly Investigation":
+    from dashboard.views.anomaly_investigation import render_anomaly_investigation_page
+
+    render_anomaly_investigation_page(style_chart, current_user, current_role)
+
+elif page == "Operational Performance":
+    from dashboard.views.operational_performance import render_operational_performance_page
+
+    render_operational_performance_page(style_chart)
+
+elif page == "Merchant Recommendations":
+    from dashboard.views.merchant_recommendations import render_merchant_recommendations_page
+
+    render_merchant_recommendations_page(style_chart, current_role)
+
+elif page == "AI Business Assistant":
+    from dashboard.views.ai_assistant import render_ai_assistant_page
+
+    render_ai_assistant_page(current_user, current_role)
+
+elif page == "Data Governance & Quality":
+    from dashboard.views.data_governance import render_data_governance_page
+
+    render_data_governance_page(current_user, current_role)
 
 
 

@@ -23,3 +23,13 @@ models:
         data_tests:
           - unique
           - not_null
+
+  - name: int_merchant_order_facts
+    description: "Order-seller grain facts combining pre-aggregated payments, reviews, and delivery timings without join duplication"
+    columns:
+      - name: seller_id
+        data_tests:
+          - not_null
+      - name: order_id
+        data_tests:
+          - not_null

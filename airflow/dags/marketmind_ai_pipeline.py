@@ -1,7 +1,8 @@
-
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 import subprocess
+import sys
+from pathlib import Path
 
 import psycopg2
 from airflow.sdk import dag, task
@@ -9,6 +10,7 @@ from airflow.sdk import dag, task
 
 DBT_PROJECT_DIR = "/opt/airflow/marketmind_dbt"
 DBT_PROFILES_DIR = "/opt/airflow/dbt_profiles"
+APP_ROOT = Path("/opt/airflow")
 
 
 @dag(
@@ -16,7 +18,11 @@ DBT_PROFILES_DIR = "/opt/airflow/dbt_profiles"
     start_date=datetime(2025, 1, 1),
     schedule=None,
     catchup=False,
-    tags=["marketmind-ai", "data-pipeline", "dbt"],
+    default_args={
+        "retries": 2,
+        "retry_delay": timedelta(minutes=2),
+    },
+    tags=["marketmind-ai", "data-pipeline", "dbt", "merchant-risk"],
 )
 def marketmind_ai_pipeline():
 
@@ -30,7 +36,7 @@ def marketmind_ai_pipeline():
             host=os.getenv("DB_HOST", "host.docker.internal"),
             port=os.getenv("DB_PORT", "5432"),
             dbname=os.getenv("DB_NAME", "marketmind_ai"),
-            user=os.getenv("DB_USER", "postgres"),
+            user=os.environ["DB_USER"],
             password=os.environ["DB_PASSWORD"],
             connect_timeout=10,
         )
@@ -54,8 +60,10 @@ def marketmind_ai_pipeline():
             [
                 "dbt",
                 "run",
-                "--project-dir", DBT_PROJECT_DIR,
-                "--profiles-dir", DBT_PROFILES_DIR,
+                "--project-dir",
+                DBT_PROJECT_DIR,
+                "--profiles-dir",
+                DBT_PROFILES_DIR,
             ],
             env=env,
             capture_output=True,
@@ -67,7 +75,7 @@ def marketmind_ai_pipeline():
             print(result.stderr)
 
         if result.returncode != 0:
-            raise Exception("dbt run failed!")
+            raise RuntimeError("dbt run failed!")
 
         print("dbt run completed successfully!")
 
@@ -80,8 +88,10 @@ def marketmind_ai_pipeline():
             [
                 "dbt",
                 "test",
-                "--project-dir", DBT_PROJECT_DIR,
-                "--profiles-dir", DBT_PROFILES_DIR,
+                "--project-dir",
+                DBT_PROJECT_DIR,
+                "--profiles-dir",
+                DBT_PROFILES_DIR,
             ],
             env=env,
             capture_output=True,
@@ -93,9 +103,26 @@ def marketmind_ai_pipeline():
             print(result.stderr)
 
         if result.returncode != 0:
-            raise Exception("dbt tests failed!")
+            raise RuntimeError("dbt tests failed!")
 
         print("dbt tests completed successfully!")
+
+    @task
+    def run_merchant_intelligence_pipeline():
+        if str(APP_ROOT) not in sys.path:
+            sys.path.insert(0, str(APP_ROOT))
+        from scripts.run_merchant_intelligence import run_pipeline
+
+        summary = run_pipeline()
+        print("Merchant pipeline summary:", summary.get("reconciliation"))
+        return summary.get("data_quality", [])
+
+    @task
+    def validate_data_quality(quality_checks: list):
+        failures = [c for c in quality_checks if c.get("status") == "FAIL"]
+        if failures:
+            raise RuntimeError(f"Data quality checks failed: {failures}")
+        print(f"All {len(quality_checks)} data governance checks passed/verified.")
 
     @task
     def finish_pipeline():
@@ -105,9 +132,11 @@ def marketmind_ai_pipeline():
     validate = validate_postgres()
     dbt_run = run_dbt()
     dbt_test = test_dbt()
+    merchant_run = run_merchant_intelligence_pipeline()
+    dq_check = validate_data_quality(merchant_run)
     finish = finish_pipeline()
 
-    start >> validate >> dbt_run >> dbt_test >> finish
+    start >> validate >> dbt_run >> dbt_test >> merchant_run >> dq_check >> finish
 
 
 marketmind_ai_pipeline()

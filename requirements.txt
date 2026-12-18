@@ -1,41 +1,52 @@
-
 # Data Analysis
-pandas
-numpy
-scipy
+pandas>=2.2.0
+numpy>=1.26.0
+scipy>=1.12.0
 
 # Data Visualization
-matplotlib
-seaborn
-plotly
+matplotlib>=3.8.0
+seaborn>=0.13.0
+plotly>=5.20.0
 
-# Machine Learning
-scikit-learn
+# Machine Learning & Forecasting
+scikit-learn>=1.5.0
 statsmodels>=0.14.0
-xgboost
-lightgbm
+xgboost>=2.0.0
+lightgbm>=4.3.0
 
 # Explainable AI
-shap
+shap>=0.45.0
 
 # Dashboard
-streamlit
+streamlit>=1.35.0
 
-# Database
-sqlalchemy
-psycopg2-binary
+# Database & SQL Validation
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.9
+sqlglot>=25.0.0
 
 # Data Validation
-pandera
+pandera>=0.19.0
+
+# Security & Authentication
+argon2-cffi>=23.1.0
+pydantic>=2.7.0
+
+# GenAI, RAG & MCP
+httpx>=0.27.0
+groq>=0.11.0
+mcp>=2.0.0
+fastembed>=0.4.0
+faiss-cpu>=1.8.0
 
 # Configuration and Utilities
-pyyaml
-python-dotenv
-joblib
+pyyaml>=6.0.1
+python-dotenv>=1.0.1
+joblib>=1.4.0
 
 # File Handling
-openpyxl
-pyarrow
+openpyxl>=3.1.2
+pyarrow>=15.0.0
 
 # Testing
-pytest
+pytest>=8.0.0

@@ -106,3 +106,28 @@ models:
       - name: delivery_status
         data_tests:
           - not_null
+
+  - name: fct_merchant_performance
+    description: "Merchant-level business scorecard with product revenue, allocated payment, cancellation rate, delivery delay rate, and review scores"
+    columns:
+      - name: seller_id
+        description: "Unique merchant (Olist seller) identifier"
+        data_tests:
+          - unique
+          - not_null
+      - name: total_orders
+        data_tests:
+          - not_null
+      - name: total_product_revenue
+        data_tests:
+          - not_null
+
+  - name: fct_merchant_monthly
+    description: "Monthly merchant operational trend panel for time-series risk and anomaly monitoring"
+    columns:
+      - name: seller_id
+        data_tests:
+          - not_null
+      - name: order_month
+        data_tests:
+          - not_null

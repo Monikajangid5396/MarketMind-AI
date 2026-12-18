@@ -9,17 +9,19 @@ __pycache__/
 venv/
 env/
 
-# Environment variables
+# Environment variables & secrets
 .env
+.env.*
 !.env.example
+airflow/.env
+airflow/.env.*
+!airflow/.env.example
 
 # Jupyter
 .ipynb_checkpoints/
 
-# IDE
+# IDE & OS
 .vscode/
-
-# OS
 .DS_Store
 Thumbs.db
 
@@ -27,42 +29,37 @@ Thumbs.db
 data/raw/*
 data/processed/*
 data/external/*
+data/security/*
+data/vector_store/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/external/.gitkeep
 
-# Model files
+# Local SQLite / auth / audit databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Model files & temporary exports
 models/saved_models/*
 *.pkl
 *.joblib
+reports/exports/*
+.pytest_cache/
 
 # Logs
 logs/*
-
-# Environment secrets
-.env
-.env.*
-!.env.example
-airflow/.env
-
-# Python
-.venv/
-__pycache__/
-*.pyc
 
 # Airflow generated files
 airflow/logs/
 airflow/config/
 airflow/plugins/
+airflow/dbt_profiles/
 
 # dbt generated files
 marketmind_dbt/target/
 marketmind_dbt/dbt_packages/
 marketmind_dbt/logs/
 
-# Generated data and cache
-.DS_Store
-
-# Local dbt credentials
-airflow/dbt_profiles/
-
+# Generated analysis artifacts
+reports/analysis/
